@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My sessions as home</title>
+<meta name="description" content="Exploration for 10 My sessions: the gamer dashboard folded in. A Needs you group at the top, then Upcoming and Past; a count on My sessions in the menu; no Dashboard link.">
+<link rel="stylesheet" href="../foundations/tokens.css">
+<link rel="stylesheet" href="../foundations/mockup.css">
+<link rel="stylesheet" href="../foundations/components/Icon.css">
+<link rel="stylesheet" href="../foundations/components/AppShell.css">
+<link rel="stylesheet" href="../foundations/components/TopNav.css">
+<link rel="stylesheet" href="../foundations/components/Sidebar.css">
+<link rel="stylesheet" href="../foundations/components/MobileMenu.css">
+<link rel="stylesheet" href="../foundations/components/Button.css">
+<link rel="stylesheet" href="../foundations/components/TextLink.css">
+<link rel="stylesheet" href="../foundations/components/IconButton.css">
+<link rel="stylesheet" href="../foundations/components/Badge.css">
+<link rel="stylesheet" href="../foundations/components/Avatar.css">
+<link rel="stylesheet" href="../foundations/components/Card.css">
+<link rel="stylesheet" href="../foundations/components/StatusLabel.css">
+<link rel="stylesheet" href="../foundations/components/Countdown.css">
+<link rel="stylesheet" href="../foundations/components/SessionList.css">
+<link rel="stylesheet" href="../foundations/components/EmptyState.css">
+<link rel="stylesheet" href="../foundations/components/Skeleton.css">
+<link rel="stylesheet" href="../foundations/components/ErrorState.css">
+<style>
+/* Exploration: My sessions (/sessions) as the gamer's home, replacing 09 Gamer dashboard.
+   Three groups in one column: Needs you (the old To do items, in the accent card; left out when empty),
+   Upcoming (soonest first) and Past (newest first). Upcoming and Past stay the complete lists, so a booking in
+   Needs you also has its row below. The sidebar loses Dashboard; My sessions carries a count of Needs you items.
+   Keeps 10's current 1080px width (the width question is still open). */
+.pageHead { margin-bottom: var(--space-8); }
+.secHead { display: flex; align-items: baseline; gap: var(--space-3); margin-bottom: var(--space-4); }
+.secCount { font: 400 13.5px/1 var(--font-mono); color: var(--muted); }
+.statusStack { display: inline-block; }
+.msGroup + .msGroup { margin-top: var(--space-10); }
+.msSkel { display: grid; gap: var(--space-2); }
+.msSkelRow { display: flex; align-items: center; gap: var(--space-4); padding: 14px var(--space-4); border-radius: var(--radius-md); background: var(--bg-mid); }
+.msUpEmpty .emptyState { padding-top: var(--space-2); }
+
+/* Count on My sessions in the sidebar and burger menu: the number of Needs you items. New; would become part of Sidebar. */
+.navCount { margin-left: auto; min-width: 22px; padding: 3px 7px; border-radius: var(--radius-pill); background: var(--amber); color: var(--bg); font: 600 12px/1 var(--font-mono); text-align: center; }
+
+/* Needs you items (the To do item from 09, unchanged). */
+.nyCard { padding-bottom: var(--space-5); }
+.dbItems { display: grid; margin: 0; padding: 0; list-style: none; }
+.dbItem { container: card / inline-size; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5) 0; border-top: 1px solid var(--line); min-width: 0; }
+.dbItem:first-child { border-top: 0; padding-top: 0; }
+.dbCardText { display: grid; gap: var(--space-2); }
+.dbText { max-width: 64ch; font-size: 14.5px; line-height: 1.6; color: var(--muted); }
+.dbText .mono { color: var(--ink-soft); font-size: 13.5px; }
+.dbWho { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--bg-mid); min-width: 0; }
+.dbWhoText { display: grid; gap: 2px; min-width: 0; }
+.dbWhoName { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-weight: 600; font-size: 15px; color: var(--ink); }
+.dbWhoMeta { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); font-size: 13.5px; color: var(--muted); }
+.dbWhoMeta .mono { color: var(--ink-soft); font-size: 13px; white-space: nowrap; }
+.dbSep { color: var(--subtle); }
+.dbWhoAmount { margin-left: auto; padding-left: var(--space-3); font: 500 14px/1 var(--font-mono); color: var(--ink); white-space: nowrap; }
+.dbActions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); }
+.dbActionsMeta { font-size: 13.5px; color: var(--muted); }
+.dbActionsMeta .mono, .dbActionsMeta .countdown { color: var(--ink-soft); }
+.dbItem .holdTimer { font-size: 13.5px; }
+.dbItem .holdTimer .countdown { font-size: 15px; }
+.dbItem .holdTimer .mono { color: var(--ink-soft); }
+.dbOffered { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.dbOffered li { display: flex; align-items: center; gap: var(--space-2); padding: 8px var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); color: var(--ink-soft); min-width: 0; }
+.dbOffered li > span { display: grid; gap: 2px; font: var(--text-value); }
+.dbOffered li > span > span:last-child { color: var(--muted); font-size: 12.5px; }
+.dbOffered li svg { width: 16px; height: 16px; flex: none; color: var(--muted); }
+.dbPair { display: grid; gap: var(--space-3); }
+@container card (min-width: 620px) {
+  .dbPair { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: stretch; }
+  .dbPair .holdTimer { flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--space-1); }
+}
+@container card (max-width: 519px) {
+  .dbOffered { grid-template-columns: minmax(0, 1fr); }
+  .dbOffered li > span { display: flex; flex-wrap: wrap; column-gap: var(--space-3); }
+}
+@container card (max-width: 460px) {
+  .dbWhoMeta .dbSep { display: none; }
+  .dbWhoMeta > .mono { flex-basis: 100%; }
+}
+@container app (max-width: 640px) {
+  .pageHead { margin-bottom: var(--space-6); }
+  .msGroup + .msGroup { margin-top: var(--space-8); }
+}
+</style>
+</head>
+<body>
+<template id="shell-gamer">
+      <div class="appShell">
+        <header class="topNav">
+          <a class="topNavLogo" href="#" aria-label="My sessions" data-link="10#busy"><img src="../../design-system/assets/Brand/harbourly-logo.png" alt="Harbourly"></a>
+          <div class="topNavRight">
+            <a class="topNavUser" href="#" aria-label="snapking, account settings"><span class="avatar sm">S</span>snapking</a>
+            <button class="topNavSignOut" type="button">Sign out</button>
+            <button class="iconButton quiet topNavMenu" type="button" aria-label="Open menu" aria-expanded="false" data-menu-toggle><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
+          </div>
+        </header>
+        <nav class="mobileMenu" aria-label="Main" hidden>
+          <a class="mobileMenuUser" href="#"><span class="avatar sm">S</span><span><span class="mobileMenuName">snapking</span><span class="mobileMenuSub">Account settings</span></span><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></a>
+          <div class="sidebarBlock active">
+                <span class="sidebarBlockLabel">Gamer</span>
+                <a class="sidebarLink" href="#" data-nav-key="sessions" data-link="10#busy"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>My sessions<span class="navCount" data-navcount></span></a>
+                <a class="sidebarLink" href="#" data-nav-key="browse"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>Browse coaches</a>
+                <a class="sidebarBecome" href="#">Become a coach<svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+              </div>
+          <button class="button secondary block" type="button">Sign out</button>
+        </nav>
+        <div class="appShellBody">
+          <nav class="sidebar" aria-label="Main">
+              <div class="sidebarBlock active">
+                <span class="sidebarBlockLabel">Gamer</span>
+                <a class="sidebarLink" href="#" data-nav-key="sessions" data-link="10#busy"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>My sessions<span class="navCount" data-navcount></span></a>
+                <a class="sidebarLink" href="#" data-nav-key="browse"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>Browse coaches</a>
+                <a class="sidebarBecome" href="#">Become a coach<svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+              </div>
+          </nav>
+          <main class="appShellMain"><div class="appShellContent" data-slot></div></main>
+        </div>
+      </div>
+    </template>
+<div class="mk-stage">
+<div class="mk-frame" data-page="10 My sessions (as home)">
+
+  <!-- 1. Busy: four things need snapking (the same four as 09's To do page). -->
+  <section data-state="busy" data-label="Needs you · Mon 5 Oct, 14:12" data-shell="gamer" data-nav="sessions" data-count="4">
+      <header class="pageHead"><h1>My sessions</h1></header>
+
+      <section class="msGroup" aria-labelledby="n1-h">
+        <div class="secHead"><h2 id="n1-h">Needs you</h2><span class="secCount">4</span></div>
+        <div class="card accent nyCard">
+          <ul class="dbItems"><li class="dbItem" aria-labelledby="b-pay">
+            <span class="statusLabel action">Awaiting payment</span>
+            <div class="dbCardText"><h3 class="cardTitle" id="b-pay">Finish paying to book this time</h3>
+            <p class="dbText">Vexa's time is held for you until <span class="mono">14:36 SGT</span>. After that it's released, and you won't be charged.</p></div>
+            <div class="dbPair"><div class="dbWho"><span class="avatar sm">V</span><div class="dbWhoText"><span class="dbWhoName">Vexa</span><span class="dbWhoMeta">Valorant<span class="dbSep" aria-hidden="true">·</span><span class="mono">Tue 13 Oct · 20:00–21:00 SGT</span></span></div><span class="dbWhoAmount">S$47.70</span></div>
+            <div class="holdTimer" role="timer"><span>Your time is held while you pay</span><span class="countdown" data-count="24:12">24:12</span></div></div>
+            <div class="dbActions"><a class="button primary" href="#" data-link="04#same-currency">Continue to payment</a><a class="textLink quiet" href="#" data-link="03#none">Choose another time</a></div>
+          </li><li class="dbItem" aria-labelledby="b-confirm">
+            <span class="statusLabel action">Pending confirmation</span>
+            <div class="dbCardText"><h3 class="cardTitle" id="b-confirm">Did the session go ahead?</h3>
+            <p class="dbText">Confirm it and Mirae is paid. If something went wrong, report a problem instead and the payment stays held.</p></div>
+            <div class="dbPair"><div class="dbWho"><span class="avatar sm">M</span><div class="dbWhoText"><span class="dbWhoName">Mirae</span><span class="dbWhoMeta">Riftbound<span class="dbSep" aria-hidden="true">·</span><span class="mono">Sat 3 Oct · 18:00–19:00 SGT</span></span></div></div>
+            <div class="holdTimer" role="timer"><span>Mirae is paid automatically on <span class="mono">Tue 6 Oct, 19:00 SGT</span></span><span class="countdown">28h 48m</span></div></div>
+            <div class="dbActions"><a class="button secondary" href="#" data-link="06#mirae-confirm">Confirm session</a><a class="button secondary" href="#" data-link="07#mirae-after">Report a problem</a></div>
+          </li><li class="dbItem" aria-labelledby="b-move">
+            <span class="statusStack"><span class="statusLabel positive">Confirmed</span><span class="statusLabelNote">Reschedule requested</span></span>
+            <div class="dbCardText"><h3 class="cardTitle" id="b-move">Vexa asked to move this session</h3>
+            <p class="dbText">Pick one of these times, or decline and keep <span class="mono">Thu 8 Oct · 21:00 SGT</span>.</p></div>
+            <div class="dbWho"><span class="avatar sm">V</span><div class="dbWhoText"><span class="dbWhoName">Vexa</span><span class="dbWhoMeta">Valorant<span class="dbSep" aria-hidden="true">·</span><span class="mono">Thu 8 Oct · 21:00–22:00 SGT</span></span></div></div>
+            <ul class="dbOffered" aria-label="Vexa's times"><li><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><span><span>Wed 14 Oct</span><span>20:00–21:00 SGT</span></span></li><li><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><span><span>Thu 15 Oct</span><span>21:00–22:00 SGT</span></span></li><li><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><span><span>Sat 17 Oct</span><span>15:00–16:00 SGT</span></span></li></ul>
+            <div class="holdTimer" role="timer"><span>Reply by <span class="mono">Wed 7 Oct, 10:00 SGT</span>. If you don't, your current time stays.</span><span class="countdown">43h 48m</span></div>
+            <div class="dbActions"><a class="button secondary" href="#" data-link="06#vexa-request">View session</a></div>
+          </li><li class="dbItem" aria-labelledby="b-review">
+            <span class="statusLabel positive">Completed</span>
+            <div class="dbCardText"><h3 class="cardTitle" id="b-review">How was your session with Ghostline?</h3>
+            <p class="dbText">Your review helps other gamers choose. It's shown on Ghostline's profile with your username, snapking.</p></div>
+            <div class="dbWho"><span class="avatar sm">G</span><div class="dbWhoText"><span class="dbWhoName">Ghostline</span><span class="dbWhoMeta">Call of Duty: Mobile<span class="dbSep" aria-hidden="true">·</span><span class="mono">Sun 27 Sep · 15:00–16:00 SGT</span></span></div></div>
+            <div class="dbActions"><a class="button secondary" href="#" data-link="06#ghostline-review">Leave a review</a><span class="dbActionsMeta">You can review until <span class="mono">Tue 27 Oct</span>.</span></div>
+          </li></ul>
+        </div>
+      </section>
+
+      <section class="msGroup" aria-labelledby="u1-h">
+        <div class="secHead"><h2 id="u1-h">Upcoming</h2><span class="secCount">4</span></div>
+        <div class="sessionList">
+          <div class="sessionListHead"><span>Coach</span><span>Date and time</span><span>Status</span><span></span></div>
+          <a class="sessionRow" href="#" data-link="06#kairo-tue"><span class="sessionRowWho"><span class="avatar sm">K</span><span><span class="sessionRowName">Kairo</span><span class="sessionRowGame">Mobile Legends</span></span></span><span class="sessionRowWhen">Tue 6 Oct · 20:00 SGT</span><span class="sessionRowStatus"><span class="statusLabel positive">Confirmed</span></span><span class="sessionRowGo"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></a>
+          <a class="sessionRow" href="#" data-link="06#upcoming"><span class="sessionRowWho"><span class="avatar sm">K</span><span><span class="sessionRowName">Kairo</span><span class="sessionRowGame">Mobile Legends</span></span></span><span class="sessionRowWhen">Wed 7 Oct · 20:00 SGT</span><span class="sessionRowStatus"><span class="statusLabel positive">Confirmed</span></span><span class="sessionRowGo"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></a>
+          <a class="sessionRow" href="#" data-link="06#vexa-request"><span class="sessionRowWho"><span class="avatar sm">V</span><span><span class="sessionRowName">Vexa</span><span class="sessionRowGame">Valorant</span></span></span><span class="sessionRowWhen">Thu 8 Oct · 21:00 SGT</span><span class="sessionRowStatus"><span class="statusStack"><span class="statusLabel positive">Confirmed</span><span class="statusLabelNote">Reschedule requested</span></span></span><span class="sessionRowGo"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></a>
+          <a class="sessionRow" href="#" data-link="06#awaiting-payment"><span class="sessionRowWho"><span class="avatar sm">V</span><span><span class="sessionRowName">Vexa</span><span class="sessionRowGame">Valorant</span></span></span><span class="sessionRowWhen">Tue 13 Oct · 20:00 SGT</span><span class="sessionRowStatus"><span class="statusLabel action">Awaiting payment</span></span><span class="sessionRowGo"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></a>
+        </div>
+      </section>
+
+      <section class="msGroup" aria-labelledby="p1-h">
+        <div class="secHead"><h2 id="p1-h">Past</h2><span class="secCount">4</span></div>
+        <div class="sessionList">
+          <div class="sessionListHead"><span>Coach</span><span>Date and time</span><span>Status</span><span></span></div>
+          <a class="sessionRow" href="#" data-link="06#mirae-pending"><span class="sessionRowWho"><span class="avatar sm">M</span><span><span class="sessionRowName">Mirae</span><span class="sessionRowGame">Riftbound</span></span></span><span class="sessionRowWhen">Sat 3 Oct · 18:00 SGT</span><span class="sessionRowStatus"><span class="statusLabel action">Pending confirmation</span></span><span class="sessionRowGo"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></a>
+          <a class="sessionRow" href="#" data-link="06#nullpoint-open"><span class="sessionRowWho"><span class="avatar sm">N</span><span><span class="sessionRowName">nullpoint</span><span class="sessionRowGame">Counter-Strike 2</span></span></span><span class="sessionRowWhen">Thu 1 Oct · 19:00 SGT</span><span class="sessionRowStatus"><span class="statusLabel action">Disputed</span></span><span class="sessionRowGo"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></a>
+          <a class="sessionRow" href="#" data-link="06#ghostline-review"><span class="sessionRowWho"><span class="avatar sm">G</span><span><span class="sessionRowName">Ghostline</span><span class="sessionRowGame">Call of Duty: Mobile</span></span></span><span class="sessionRowWhen">Sun 27 Sep · 15:00 SGT</span><span class="sessionRowStatus"><span class="statusLabel positive">Completed</span></span><span class="sessionRowGo"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></a>
+          <a class="sessionRow" href="#" data-link="06#expired"><span class="sessionRowWho"><span class="avatar sm">K</span><span><span class="sessionRowName">Kairo</span><span class="sessionRowGame">Mobile Legends</span></span></span><span class="sessionRowWhen">Fri 25 Sep · 20:00 SGT</span><span class="sessionRowStatus"><span class="statusLabel ended">Expired</span></span><span class="sessionRowGo"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></a>
+        </div>
+      </section>
+  </section>
+
+  <!-- 2. Join open: the session about to start goes to the top of Needs you. -->
+  <section data-state="join" data-label="Join open · Tue 6 Oct, 19:53" data-shell="gamer" data-nav="sessions" data-count="3">
+      <header class="pageHead"><h1>My sessions</h1></header>
+
+      <section class="msGroup" aria-labelledby="n2-h">
+        <div class="secHead"><h2 id="n2-h">Needs you</h2><span class="secCount">3</span></div>
+        <div class="card accent nyCard">
+          <ul class="dbItems"><li class="dbItem" aria-labelledby="j-join">
+            <span class="statusLabel positive">Confirmed</span>
+            <div class="dbCardText"><h3 class="cardTitle" id="j-join">Your session with Kairo starts at 20:00</h3>
+            <p class="dbText">Screen sharing needs a computer. On a phone you can talk, chat and watch.</p></div>
+            <div class="dbWho"><span class="avatar sm">K</span><div class="dbWhoText"><span class="dbWhoName">Kairo</span><span class="dbWhoMeta">Mobile Legends<span class="dbSep" aria-hidden="true">·</span><span class="mono">Tue 6 Oct · 20:00–21:00 SGT</span></span></div></div>
+            <div class="dbActions"><a class="button primary" href="#" data-link="08#waiting">Join session</a><span class="dbActionsMeta">Starts in <span class="countdown">7m</span></span><a class="textLink quiet" href="#" data-link="06#join">View session</a></div>
+          </li><li class="dbItem" aria-labelledby="j-move">
+            <span class="statusStack"><span class="statusLabel positive">Confirmed</span><span class="statusLabelNote">Reschedule requested</span></span>
+            <div class="dbCardText"><h3 class="cardTitle" id="j-move">Vexa asked to move this session</h3>
+            <p class="dbText">Pick one of these times, or decline and keep <span class="mono">Thu 8 Oct · 21:00 SGT</span>.</p></div>
+            <div class="dbWho"><span class="avatar sm">V</span><div class="dbWhoText"><span class="dbWhoName">Vexa</span><span class="dbWhoMeta">Valorant<span class="dbSep" aria-hidden="true">·</span><span class="mono">Thu 8 Oct · 21:00–22:00 SGT</span></span></div></div>
+            <ul class="dbOffered" aria-label="Vexa's times"><li><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><span><span>Wed 14 Oct</span><span>20:00–21:00 SGT</span></span></li><li><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><span><span>Thu 15 Oct</span><span>21:00–22:00 SGT</span></span></li><li><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><span><span>Sat 17 Oct</span><span>15:00–16:00 SGT</span></span></li></ul>
+            <div class="holdTimer" role="timer"><span>Reply by <span class="mono">Wed 7 Oct, 10:00 SGT</span>. If you don't, your current time stays.</span><span class="countdown">14h 07m</span></div>
+            <div class="dbActions"><a class="button secondary" href="#" data-link="06#vexa-request">View session</a></div>
+          </li><li class="dbItem" aria-labelledby="j-review">
+            <span class="statusLabel positive">Completed</span>
+            <div class="dbCardText"><h3 class="cardTitle" id="j-review">How was your session with Ghostline?</h3>
+            <p class="dbText">Your review helps other gamers choose. It's shown on Ghostline's profile with your username, snapking.</p></div>
+            <div class="dbWho"><span class="avatar sm">G</span><div class="dbWhoText"><span class="dbWhoName">Ghostline</span><span class="dbWhoMeta">Call of Duty: Mobile<span class="dbSep" aria-hidden="true">·</span><span class="mono">Sun 27 Sep · 15:00–16:00 SGT</span></span></div></div>
+            <div class="dbActions"><a class="button secondary" href="#" data-link="06#ghostline-review">Leave a review</a><span class="dbActionsMeta">You can review until <span class="mono">Tue 27 Oct</span>.</span></div>
+          </li></ul>
+        </div>
+      </section>
+
+      <section class="msGroup" aria-labelledby="u2-h">
+        <div class="secHead"><h2 id="u2-h">Upcoming</h2><span class="secCount">3</span></div>
+        <div class="sessionList">
+          <div class="sessionListHead"><span>Coach</span><span>Date and time</span><span>Status</span><span></span></div>
+          <a class="sessionRow" href="#" data-link="06#join"><span class="sessionRowWho"><span class="avatar sm">K</span><span><span class="sessionRowName">Kairo</span><span class="sessionRowGame">Mobile Legends</span></span></span><span class="sessionRowWhen">Tue 6 Oct · 20:00 SGT</span><span class="sessionRowStatus"><span class="statusLabel positive">Confirmed</span></span><span class="sessionRowGo"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></a>
+          <a class="sessionRow" href="#" data-link="06#upcoming"><span class="sessionRowWho"><span class="avatar sm">K</span><span><span class="sessionRowName">Kairo</span><span class="sessionRowGame">Mobile Legends</span></span></span><span class="sessionRowWhen">Wed 7 Oct · 20:00 SGT</span><span class="sessionRowStatus"><span class="statusLabel positive">Confirmed</span></span><span class="sessionRowGo"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></a>
+          <a class="sessionRow" href="#" data-link="06#vexa-request"><span class="sessionRowWho"><span class="avatar sm">V</span><span><span class="sessionRowName">Vexa</span><span class="sessionRowGame">Valorant</span></span></span><span class="sessionRowWhen">Thu 8 Oct · 21:00 SGT</span><span class="sessionRowStatus"><span class="statusStack"><span class="statusLabel positive">Confirmed</span><span class="statusLabelNote">Reschedule requested</span></span></span><span class="sessionRowGo"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></a>
+        </div>
+      </section>
+
+      <section class="msGroup" aria-labelledby="p2-h">
+        <div class="secHead"><h2 id="p2-h">Past</h2><span class="secCount">4</span></div>
+        <div class="sessionList">
+          <div class="sessionListHead"><span>Coach</span><span>Date and time</span><span>Status</span><span></span></div>
+          <a class="sessionRow" href="#" data-link="06#mirae-pending"><span class="sessionRowWho"><span class="avatar sm">M</span><span><span class="sessionRowName">Mirae</span><span class="sessionRowGame">Riftbound</span></span></span><span class="sessionRowWhen">Sat 3 Oct · 18:00 SGT</span><span class="sessionRowStatus"><span class="statusLabel positive">Completed</span></span><span class="sessionRowGo"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></a>
+          <a class="sessionRow" href="#" data-link="06#nullpoint-open"><span class="sessionRowWho"><span class="avatar sm">N</span><span><span class="sessionRowName">nullpoint</span><span class="sessionRowGame">Counter-Strike 2</span></span></span><span class="sessionRowWhen">Thu 1 Oct · 19:00 SGT</span><span class="sessionRowStatus"><span class="statusLabel action">Disputed</span></span><span class="sessionRowGo"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></a>
+          <a class="sessionRow" href="#" data-link="06#ghostline-review"><span class="sessionRowWho"><span class="avatar sm">G</span><span><span class="sessionRowName">Ghostline</span><span class="sessionRowGame">Call of Duty: Mobile</span></span></span><span class="sessionRowWhen">Sun 27 Sep · 15:00 SGT</span><span class="sessionRowStatus"><span class="statusLabel positive">Completed</span></span><span class="sessionRowGo"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></a>
+          <a class="sessionRow" href="#" data-link="06#expired"><span class="sessionRowWho"><span class="avatar sm">K</span><span><span class="sessionRowName">Kairo</span><span class="sessionRowGame">Mobile Legends</span></span></span><span class="sessionRowWhen">Fri 25 Sep · 20:00 SGT</span><span class="sessionRowStatus"><span class="statusLabel ended">Expired</span></span><span class="sessionRowGo"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></a>
+        </div>
+      </section>
+  </section>
+
+  <!-- 3. Nothing needs you: the group is left out, and the menu shows no count. -->
+  <section data-state="quiet" data-label="Nothing needs you · Wed 7 Oct, 11:00" data-shell="gamer" data-nav="sessions">
+      <header class="pageHead"><h1>My sessions</h1></header>
+      <section class="msGroup" aria-labelledby="u3-h">
+        <div class="secHead"><h2 id="u3-h">Upcoming</h2><span class="secCount">2</span></div>
+        <div class="sessionList">
+          <div class="sessionListHead"><span>Coach</span><span>Date and time</span><span>Status</span><span></span></div>
+          <a class="sessionRow" href="#" data-link="06#upcoming"><span class="sessionRowWho"><span class="avatar sm">K</span><span><span class="sessionRowName">Kairo</span><span class="sessionRowGame">Mobile Legends</span></span></span><span class="sessionRowWhen">Wed 7 Oct · 20:00 SGT</span><span class="sessionRowStatus"><span class="statusLabel positive">Confirmed</span></span><span class="sessionRowGo"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></a>
+          <a class="sessionRow" href="#" data-link="06#moved"><span class="sessionRowWho"><span class="avatar sm">V</span><span><span class="sessionRowName">Vexa</span><span class="sessionRowGame">Valorant</span></span></span><span class="sessionRowWhen">Wed 14 Oct · 20:00 SGT</span><span class="sessionRowStatus"><span class="statusLabel positive">Confirmed</span></span><span class="sessionRowGo"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></a>
+        </div>
+      </section>
+      <section class="msGroup" aria-labelledby="p3-h">
+        <div class="secHead"><h2 id="p3-h">Past</h2><span class="secCount">5</span></div>
+        <div class="sessionList">
+          <div class="sessionListHead"><span>Coach</span><span>Date and time</span><span>Status</span><span></span></div>
+          <a class="sessionRow" href="#" data-link="06#review-posted"><span class="sessionRowWho"><span class="avatar sm">K</span><span><span class="sessionRowName">Kairo</span><span class="sessionRowGame">Mobile Legends</span></span></span><span class="sessionRowWhen">Tue 6 Oct · 20:00 SGT</span><span class="sessionRowStatus"><span class="statusLabel positive">Completed</span></span><span class="sessionRowGo"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></a>
+          <a class="sessionRow" href="#" data-link="06#mirae-pending"><span class="sessionRowWho"><span class="avatar sm">M</span><span><span class="sessionRowName">Mirae</span><span class="sessionRowGame">Riftbound</span></span></span><span class="sessionRowWhen">Sat 3 Oct · 18:00 SGT</span><span class="sessionRowStatus"><span class="statusLabel positive">Completed</span></span><span class="sessionRowGo"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></a>
+          <a class="sessionRow" href="#" data-link="06#nullpoint-open"><span class="sessionRowWho"><span class="avatar sm">N</span><span><span class="sessionRowName">nullpoint</span><span class="sessionRowGame">Counter-Strike 2</span></span></span><span class="sessionRowWhen">Thu 1 Oct · 19:00 SGT</span><span class="sessionRowStatus"><span class="statusLabel action">Disputed</span></span><span class="sessionRowGo"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></a>
+          <a class="sessionRow" href="#" data-link="06#review-posted"><span class="sessionRowWho"><span class="avatar sm">G</span><span><span class="sessionRowName">Ghostline</span><span class="sessionRowGame">Call of Duty: Mobile</span></span></span><span class="sessionRowWhen">Sun 27 Sep · 15:00 SGT</span><span class="sessionRowStatus"><span class="statusLabel positive">Completed</span></span><span class="sessionRowGo"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></a>
+          <a class="sessionRow" href="#" data-link="06#expired"><span class="sessionRowWho"><span class="avatar sm">K</span><span><span class="sessionRowName">Kairo</span><span class="sessionRowGame">Mobile Legends</span></span></span><span class="sessionRowWhen">Fri 25 Sep · 20:00 SGT</span><span class="sessionRowStatus"><span class="statusLabel ended">Expired</span></span><span class="sessionRowGo"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></a>
+        </div>
+      </section>
+  </section>
+
+  <!-- 4. Nothing coming up: Upcoming invites the next booking; Past stays. -->
+  <section data-state="next" data-label="Nothing coming up · Sat 17 Oct, 10:00" data-shell="gamer" data-nav="sessions">
+      <header class="pageHead"><h1>My sessions</h1></header>
+      <section class="msGroup msUpEmpty" aria-labelledby="u4-h">
+        <div class="secHead"><h2 id="u4-h">Upcoming</h2></div>
+        <div class="emptyState"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><p class="emptyStateTitle">Book your next session</p><p class="emptyStateText">Pick a coach and a time that suits you.</p><div class="emptyStateAction"><a class="button primary" href="#" data-link="01#results">Browse coaches</a></div></div>
+      </section>
+      <section class="msGroup" aria-labelledby="p4-h">
+        <div class="secHead"><h2 id="p4-h">Past</h2><span class="secCount">6</span></div>
+        <div class="sessionList">
+          <div class="sessionListHead"><span>Coach</span><span>Date and time</span><span>Status</span><span></span></div>
+          <a class="sessionRow" href="#" data-link="06#review-posted"><span class="sessionRowWho"><span class="avatar sm">V</span><span><span class="sessionRowName">Vexa</span><span class="sessionRowGame">Valorant</span></span></span><span class="sessionRowWhen">Wed 14 Oct · 20:00 SGT</span><span class="sessionRowStatus"><span class="statusLabel positive">Completed</span></span><span class="sessionRowGo"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></a>
+          <a class="sessionRow" href="#" data-link="06#review-posted"><span class="sessionRowWho"><span class="avatar sm">K</span><span><span class="sessionRowName">Kairo</span><span class="sessionRowGame">Mobile Legends</span></span></span><span class="sessionRowWhen">Wed 7 Oct · 20:00 SGT</span><span class="sessionRowStatus"><span class="statusLabel positive">Completed</span></span><span class="sessionRowGo"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></a>
+          <a class="sessionRow" href="#" data-link="06#review-posted"><span class="sessionRowWho"><span class="avatar sm">K</span><span><span class="sessionRowName">Kairo</span><span class="sessionRowGame">Mobile Legends</span></span></span><span class="sessionRowWhen">Tue 6 Oct · 20:00 SGT</span><span class="sessionRowStatus"><span class="statusLabel positive">Completed</span></span><span class="sessionRowGo"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></a>
+          <a class="sessionRow" href="#" data-link="06#mirae-pending"><span class="sessionRowWho"><span class="avatar sm">M</span><span><span class="sessionRowName">Mirae</span><span class="sessionRowGame">Riftbound</span></span></span><span class="sessionRowWhen">Sat 3 Oct · 18:00 SGT</span><span class="sessionRowStatus"><span class="statusLabel positive">Completed</span></span><span class="sessionRowGo"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></a>
+          <a class="sessionRow" href="#" data-link="06#resolved-refunded"><span class="sessionRowWho"><span class="avatar sm">N</span><span><span class="sessionRowName">nullpoint</span><span class="sessionRowGame">Counter-Strike 2</span></span></span><span class="sessionRowWhen">Thu 1 Oct · 19:00 SGT</span><span class="sessionRowStatus"><span class="statusLabel ended">Refunded</span></span><span class="sessionRowGo"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></a>
+          <a class="sessionRow" href="#" data-link="06#review-posted"><span class="sessionRowWho"><span class="avatar sm">G</span><span><span class="sessionRowName">Ghostline</span><span class="sessionRowGame">Call of Duty: Mobile</span></span></span><span class="sessionRowWhen">Sun 27 Sep · 15:00 SGT</span><span class="sessionRowStatus"><span class="statusLabel positive">Completed</span></span><span class="sessionRowGo"><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></span></a>
+        </div>
+      </section>
+  </section>
+
+  <section data-state="loading" data-label="Loading" data-shell="gamer" data-nav="sessions">
+      <header class="pageHead"><h1>My sessions</h1></header>
+      <div class="msSkel" aria-busy="true" aria-label="Loading your sessions"><div style="margin-bottom:var(--space-4)"><span class="skeleton" style="width:120px;height:24px"></span></div><div class="msSkelRow"><span class="skeleton circle" style="width:40px;height:40px"></span><div class="msSkel" style="flex:1.5"><span class="skeleton" style="width:40%;height:13px"></span><span class="skeleton" style="width:55%;height:12px"></span></div><div style="flex:1.3"><span class="skeleton" style="width:70%;height:12px"></span></div><div style="flex:1.1"><span class="skeleton" style="width:60%;height:11px"></span></div></div><div class="msSkelRow"><span class="skeleton circle" style="width:40px;height:40px"></span><div class="msSkel" style="flex:1.5"><span class="skeleton" style="width:40%;height:13px"></span><span class="skeleton" style="width:55%;height:12px"></span></div><div style="flex:1.3"><span class="skeleton" style="width:70%;height:12px"></span></div><div style="flex:1.1"><span class="skeleton" style="width:60%;height:11px"></span></div></div><div class="msSkelRow"><span class="skeleton circle" style="width:40px;height:40px"></span><div class="msSkel" style="flex:1.5"><span class="skeleton" style="width:40%;height:13px"></span><span class="skeleton" style="width:55%;height:12px"></span></div><div style="flex:1.3"><span class="skeleton" style="width:70%;height:12px"></span></div><div style="flex:1.1"><span class="skeleton" style="width:60%;height:11px"></span></div></div></div>
+  </section>
+
+  <section data-state="error" data-label="Error" data-shell="gamer" data-nav="sessions">
+      <header class="pageHead"><h1>My sessions</h1></header>
+      <div class="errorState" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><p class="errorStateTitle">We couldn't load your sessions</p><p class="errorStateText">Check your connection and try again. Your bookings and payments aren't affected.</p><div class="errorStateAction"><button class="button secondary" type="button" data-go="busy"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>Try again</button></div></div>
+  </section>
+
+</div>
+</div>
+<script>
+/* Fill each state's menu count (Needs you items) before the harness moves the shell in; empty counts are removed. */
+(function () {
+  var t = document.getElementById('shell-gamer');
+  document.querySelectorAll('[data-state][data-shell]').forEach(function (sec) {
+    sec.dataset.shell = 'gamer-' + sec.dataset.state;
+    var copy = t.cloneNode(true); copy.id = 'shell-' + sec.dataset.shell;
+    copy.content.querySelectorAll('[data-navcount]').forEach(function (c) {
+      if (sec.dataset.count) { c.textContent = sec.dataset.count; c.setAttribute('aria-label', sec.dataset.count + ' need you'); } else c.remove();
+    });
+    t.parentNode.insertBefore(copy, t);
+  });
+})();
+</script>
+<script src="../foundations/flags.js"></script>
+<script src="../foundations/icons.js"></script>
+<script src="../foundations/mockup.js"></script>
+<script>
+(function () {
+  document.addEventListener('click', function (e) {
+    var go = e.target.closest('[data-go]');
+    if (go && !go.disabled) { e.preventDefault(); window.mk.set(go.dataset.go); window.scrollTo(0, 0); }
+  });
+  setInterval(function () {
+    if (document.body.classList.contains('mk-capture')) return;
+    document.querySelectorAll('[data-count]').forEach(function (el) {
+      if (el.tagName === 'SECTION') return;
+      var p = el.textContent.split(':'), s = +p[0] * 60 + +p[1];
+      if (s > 0) { s--; el.textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+    });
+  }, 1000);
+})();
+</script>
+</body>
+</html>
