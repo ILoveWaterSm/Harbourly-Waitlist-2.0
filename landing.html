@@ -126,7 +126,7 @@
   .split h2{font-weight:700;font-size:clamp(26px,3.2vw,44px);line-height:1.06;letter-spacing:-.025em;margin:0 0 20px}
   .split p{color:var(--muted);font-size:16.5px;line-height:1.65;margin:0 0 22px;max-width:44em}
 
-  /* how it works + verification (merged) */
+  /* how it works + trust (merged) */
   .how{padding-top:clamp(80px,10vh,140px);padding-bottom:clamp(70px,9vh,120px)}
   .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(20px,2.4vw,32px);margin:52px auto 0;max-width:1440px}
   .step{text-align:center}
@@ -424,7 +424,7 @@
   <header class="section hero">
     <div class="hero-copy">
       <h1><span class="ln l1">Find the coach</span><span class="ln l2">you can actually</span><span class="ln l3"><span class="trust">trust.</span></span></h1>
-      <p class="sub">Every coach is identity-checked before they can take a booking, and your payment is held safely until the session's done.</p>
+      <p class="sub">Your payment is held until the session's done. Coaches build their record in public, one review at a time.</p>
       <button class="cta cta-xl hero-cta" data-openwl data-magnetic>Join the waitlist&nbsp;→</button>
     </div>
   </header>
@@ -461,15 +461,13 @@
 
   <div class="gdiv"></div>
 
-  <!-- TRUST / VERIFICATION -->
-  <section class="section how" id="verification">
+  <!-- TRUST -->
+  <section class="section how" id="trust">
     <div class="how-verify">
       <div class="col-visual reveal">
         <div class="mcard">
-          <div class="mc-eyebrow">Coach verification</div>
-          <div class="mc-line"><span class="mc-check"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg>Identity check</span><span class="mc-val">Via payment partner</span></div>
-          <div class="mc-dash"></div>
-          <div class="mc-line"><span class="mc-check"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg>Credentials</span><span class="mc-val">Optional, your choice</span></div>
+          <div class="mc-eyebrow">How coaches earn their spot</div>
+          <div class="mc-line"><span class="mc-check"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg>Credentials</span><span class="mc-val">Optional, shared by the coach</span></div>
           <div class="mc-dash"></div>
           <div class="mc-line"><span class="mc-check"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg>New Coach label</span><span class="mc-val strong">Drops after 5 sessions</span></div>
           <div class="mc-dash"></div>
@@ -478,9 +476,9 @@
       </div>
       <div class="hv-text reveal">
         <div class="eyebrow">Trust, built in</div>
-        <h2>Every coach is checked before they can list</h2>
-        <p>Anyone can call themselves a coach, so we don't take their word for it. Every coach's legal identity is checked by our payment partner when they set up payouts, before they can list. Every coach then starts labelled New Coach until they complete 5 sessions with no serious disputes, and scamming, predatory or grooming conduct is a permanent ban at any stage.</p>
-        <a class="link" href="verification-standard.html">Read the full verification standard →</a>
+        <h2>Protection built into every booking</h2>
+        <p>Anyone can call themselves a coach. Here, their record does the talking. Coaches must set up payouts through Stripe or Xendit before they can list. Every coach then starts labelled New Coach until they complete 5 sessions with no serious disputes, and scamming, predatory or grooming conduct is a permanent ban at any stage.</p>
+        <a class="link" href="#faq">How payments and refunds work →</a>
       </div>
     </div>
   </section>
@@ -489,7 +487,7 @@
 
   <!-- FEATURES INTRO -->
   <section class="section head reveal" id="features" style="padding-top:clamp(80px,10vh,140px)">
-    <div class="eyebrow">Live on day one</div>
+    <div class="eyebrow">Ready at launch</div>
     <h2>Built for every side of the game</h2>
     <p>Whether you're a gamer trying to improve or a coach building your business, here's what's ready from the start.</p>
   </section>
@@ -519,13 +517,13 @@
   <section class="section split rev">
     <div class="col-text reveal">
       <h2>We treat coaching as a profession.</h2>
-      <p>Set up a storefront with your rank proof, reviews and live availability. No more proving your worth from scratch to every new student. Payments are secured before the session starts and released to you once it's complete, so you're never chasing anyone for money.</p>
+      <p>Set up a storefront with your rank and the credentials you choose to share, reviews and live availability. No more proving your worth from scratch to every new student. Payments are secured before the session starts and released to you once it's complete, so you're never chasing anyone for money.</p>
       <button class="cta" data-openwl style="margin-top:4px">Become a coach&nbsp;→</button>
     </div>
     <div class="col-visual reveal">
       <div class="mcard">
-        <div class="mc-eyebrow">Coach profile</div>
-        <div class="mc-id"><span class="mc-name">vertex</span><span class="mc-verified"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg>Identity checked</span></div>
+        <div class="mc-eyebrow">Example coach profile</div>
+        <div class="mc-id"><span class="mc-name">vertex</span></div>
         <div class="mc-sub">Radiant · Valorant</div>
         <div class="mc-dash"></div>
         <div class="mc-note"><span class="mc-bar"></span>Tournament credentials shared on profile</div>
@@ -541,7 +539,7 @@
     <section class="section head reveal">
       <div class="eyebrow">On the roadmap</div>
       <h2>What we're building next</h2>
-      <p>We've launched with the essentials done properly. Here's where Harbourly goes next.</p>
+      <p>We're launching with the essentials done properly. Here's where Harbourly goes next.</p>
     </section>
     <section class="section split">
       <div class="col-text reveal">
@@ -615,6 +613,7 @@
   <section class="section faq" id="faq">
     <div class="head reveal"><div class="eyebrow">Answers</div><h2>Frequently asked questions</h2></div>
     <div class="faqlist" id="faqlist">
+      <div class="faqitem"><button class="faqq">Does Harbourly verify coaches?<span class="pm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg></span></button><div class="faqa"><p>We don't run our own ID checks. Every coach starts with a New Coach label, builds public reviews, and is permanently banned for scams, predatory or grooming conduct.</p></div></div>
       <div class="faqitem"><button class="faqq">When do coaches get paid?<span class="pm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg></span></button><div class="faqa"><p>Automatically, per session. Once a session's 72-hour hold clears, the payout goes out on its own, with no batching and nothing to request. Funds land in your account within a few business days after that.</p></div></div>
       <div class="faqitem"><button class="faqq">What if I need to cancel?<span class="pm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg></span></button><div class="faqa"><p>Cancel at least 1 hour before your session for a full refund. If you cancel inside that hour, or don't show within the 15-minute grace window, the payment is split 50/50 between you and your coach. A repeated pattern of late cancellations or no-shows gets flagged and can lead to suspension.</p></div></div>
       <div class="faqitem"><button class="faqq">What if my coach doesn't show up?<span class="pm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg></span></button><div class="faqa"><p>You get a full refund. A first no-show carries no other consequence for the coach, but a repeat pattern gets a warning, then suspension.</p></div></div>
@@ -628,7 +627,7 @@
   <footer>
     <div class="foot-grid">
       <div class="foot-brand"><div class="brand"><img src="Images/logo&amp;word-mark.png" alt="Harbourly"></div><p class="foot-tag">A place for gamers who want to grow and coaches who want to teach.</p></div>
-      <div class="foot-col"><h4>Platform</h4><a href="#verification">Process</a><a href="#features">Features</a><a href="#coaches">Community</a><a href="#faq">FAQ</a></div>
+      <div class="foot-col"><h4>Platform</h4><a href="#how">Process</a><a href="#features">Features</a><a href="#community">Community</a><a href="#faq">FAQ</a></div>
       <div class="foot-col"><h4>Legal</h4><a href="terms-of-service.html">Terms of service</a><a href="privacy-policy.html">Privacy policy</a></div>
       <div class="foot-col"><h4>Contact</h4><a href="mailto:hello@harbourly.gg">hello@harbourly.gg</a><a href="mailto:support@harbourly.gg">support@harbourly.gg</a></div>
     </div>

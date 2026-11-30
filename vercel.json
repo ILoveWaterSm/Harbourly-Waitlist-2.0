@@ -1,5 +1,11 @@
 {
   "rewrites": [
     { "source": "/", "destination": "/landing.html" }
+  ],
+  "redirects": [
+    { "source": "/verification-standard.html", "destination": "/#faq", "permanent": true },
+    { "source": "/verification-standard", "destination": "/#faq", "permanent": true },
+    { "source": "/landing2.html", "destination": "/", "permanent": true },
+    { "source": "/landing2", "destination": "/", "permanent": true }
   ]
 }
