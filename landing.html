@@ -469,7 +469,7 @@
       <h1><span class="ln l1">Find the coach</span><span class="ln l2">you can actually</span><span class="ln l3"><span class="trust">trust.</span></span></h1>
       <p class="sub">Every coach is reviewed by our team before their profile goes live. When you book, your payment is held until the session's done.</p>
       <div class="hero-cta">
-        <button type="button" class="cta cta-xl" data-openwl data-magnetic>Get notified&nbsp;→</button>
+        <button type="button" class="cta cta-xl" data-openwl>Get notified&nbsp;→</button>
       </div>
       <p class="hero-mini">Are you a coach? <button type="button" class="link" data-openwl data-preset="coach">Start coaching&nbsp;→</button></p>
     </div>
@@ -799,11 +799,6 @@
       document.querySelectorAll('.faqitem').forEach(function(o){o.classList.remove('open');o.querySelector('.faqa').style.maxHeight=null;o.querySelector('.faqq').setAttribute('aria-expanded','false')});
       if(!open){it.classList.add('open');a.style.maxHeight=a.scrollHeight+'px';q.setAttribute('aria-expanded','true')}})});
 
-  /* magnetic ctas */
-  if(!reduce&&window.matchMedia('(pointer:fine)').matches){
-    document.querySelectorAll('[data-magnetic]').forEach(function(btn){var cx=0,cy=0,tx=0,ty=0;
-      document.addEventListener('mousemove',function(e){var r=btn.getBoundingClientRect();if(!r.width){tx=0;ty=0;return}var mx=r.left+r.width/2,my=r.top+r.height/2,dx=e.clientX-mx,dy=e.clientY-my;if(Math.hypot(dx,dy)<160){tx=dx*0.2;ty=dy*0.2}else{tx=0;ty=0}});
-      (function m(){cx+=(tx-cx)*0.15;cy+=(ty-cy)*0.15;btn.style.transform='translate('+cx.toFixed(2)+'px,'+cy.toFixed(2)+'px)';requestAnimationFrame(m)})()})}
 
   /* ===== sign-up form ===== */
   var wl=document.getElementById('wl'),stages=Array.prototype.slice.call(document.querySelectorAll('.wl .stage'));
