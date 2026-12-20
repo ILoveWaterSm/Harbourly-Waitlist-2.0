@@ -6,23 +6,6 @@
 
 This file puts both handoffs in one place, page by page and feature by feature. It changes nothing Joseph decided, with three exceptions:
 
-- **Part 4 of v1.3 (the violet and cyan look)** is replaced by the brand token handoff, as that file instructs.
-- **Two engineering fixes** are already applied: wrong section references are corrected, and the `references` table is renamed `coach_references` because `references` is a reserved word in Postgres.
-- **Jayden's proposals** are marked **Proposed** and are collected in Section 13. They need Joseph's OK before they count.
-
-This spec replaces the marketplace documents in `/design` (`USER-FLOW.md`, `BUILD-ORDER.md`, `DECISIONS.md`) and the waitlist landing page.
-
-**Release tags used below**
-
-| Tag | Meaning |
-|---|---|
-| **Sunday** | In the Sunday 20 Dec build (Section 12) |
-| **Next** | Next builds, already agreed |
-| **Later** | Agreed direction, no date |
-| **Proposed** | Jayden's suggestion, waiting for Joseph |
-
----
-
 ## 1. The product
 
 ### 1.1 What Harbourly is
