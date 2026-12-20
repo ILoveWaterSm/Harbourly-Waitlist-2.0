@@ -2,7 +2,7 @@
 
 **Version:** 2.0, 19 Dec 2026
 **Owners:** Joseph (CEO, UI/UX) · Jayden (CTO, build)
-**Built from:** "Harbourly coach listing platform: UI/UX handoff" v1.3 and "Harbourly brand token handoff" v1.1. The visual rules live in [`DESIGN.md`](DESIGN.md).
+**Built from:** "Harbourly coach listing platform: UI/UX handoff" v1.3 and "Harbourly brand token handoff" v1.1. The visual rules live in [`docs/app/DESIGN.md`](docs/app/DESIGN.md).
 
 This file puts both handoffs in one place, page by page and feature by feature. It changes nothing Joseph decided, with three exceptions:
 
@@ -84,7 +84,7 @@ Listing is free.
    - Every input has a label.
    - Everything works with a keyboard.
 9. **Gamified for coaches, calm for money.** Progress bars, levels and confetti belong in coach setup and the coach dashboard. Checkout, refunds and payouts stay plain and serious.
-10. **Dark and fast.** Use the dark-and-green look in `DESIGN.md`. Target Lighthouse mobile 90+ on the home page, the directory and one profile.
+10. **Dark and fast.** Use the dark-and-green look in `docs/app/DESIGN.md`. Target Lighthouse mobile 90+ on the home page, the directory and one profile.
 
 ---
 
@@ -510,7 +510,7 @@ Each page lists **Must show**, **States**, **Copy** and **Done when**. Where onl
 **Done when**
 - The numbers match the booking's stored amounts to the cent.
 
-**Design:** this is a money screen, so no glow, no texture and no confetti (see `DESIGN.md`).
+**Design:** this is a money screen, so no glow, no texture and no confetti (see `docs/app/DESIGN.md`).
 
 ### 3.16 Admin *(routes proposed: `/admin`, `/admin/coaches`, `/admin/bookings`)*
 
@@ -614,7 +614,7 @@ Always show the count next to the rating. A perfect score with few reviews looks
 | Approved / changes needed / rejected | Harbourly | Proposed (P6) |
 | Reminders | Harbourly | Later |
 
-Emails use the light variant in `DESIGN.md`.
+Emails use the light variant in `docs/app/DESIGN.md`.
 
 ### 4.9 Sharing and SEO
 
@@ -777,7 +777,7 @@ Endpoint names are suggestions and can be server actions or route handlers. `POS
 | Payments | Stripe Checkout plus Stripe Connect Express |
 | Background jobs | Supabase Queues or a scheduled worker |
 | Types | Generated database types plus one shared schema file (e.g. zod) per form or endpoint |
-| Motion | Motion for React (`motion/react`), see `DESIGN.md` |
+| Motion | Motion for React (`motion/react`), see `docs/app/DESIGN.md` |
 
 ### 9.2 Ground rules (non-negotiable)
 
@@ -834,7 +834,7 @@ Endpoint names are suggestions and can be server actions or route handlers. `POS
 
 ### 12.1 In, built in this order (each step needs the one before)
 
-1. Data model, status enums and Row Level Security (Sections 5, 6, 9), plus the design tokens from `DESIGN.md`.
+1. Data model, status enums and Row Level Security (Sections 5, 6, 9), plus the design tokens from `docs/app/DESIGN.md`.
 2. Coach sign-up with Google and magic link, and the 18+ and terms tick (3.4, 3.5).
 3. Profile builder steps 1 to 5 with autosave (3.6). Collect the "Get approved" links without checking them (3.7).
 4. Manual approval in admin (3.16). Nothing is public until approved.
@@ -847,7 +847,7 @@ Endpoint names are suggestions and can be server actions or route handlers. `POS
 
 If time runs short, stop at the last step that fully works. Never ship half a payment flow: a booking must either complete in test mode or not be offered.
 
-**Motion** (`DESIGN.md`, Motion section) is polish. Add it only once the core flow works.
+**Motion** (`docs/app/DESIGN.md`, Motion section) is polish. Add it only once the core flow works.
 
 ### 12.2 Cut from Sunday
 
@@ -904,4 +904,4 @@ If time runs short, stop at the last step that fully works. Never ship half a pa
   - fees (now 12% plus S$1)
 
   They're kept for reference only.
-- **`design-system/README.md`.** It describes the waitlist site's look and still calls Harbourly "verified". The new app follows `DESIGN.md`.
+- **`design-system/README.md`.** It describes the waitlist site's look and still calls Harbourly "verified". The new app follows `docs/app/DESIGN.md`; the root DESIGN.md (once written) describes the waitlist landing page.
