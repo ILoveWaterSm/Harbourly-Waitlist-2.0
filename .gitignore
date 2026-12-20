@@ -3,3 +3,11 @@
 .env
 .env.local
 .env.*.local
+
+# Impeccable: engine binaries and local runtime state stay off git
+**/skills/impeccable/scripts/bin/
+**/.impeccable/hook.cache.json
+**/.impeccable/hook.pending.json
+.impeccable/live/
+.impeccable/history/
+.impeccable/config.local.json
