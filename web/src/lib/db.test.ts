@@ -71,6 +71,38 @@ describe('who can read what', () => {
       await tx`update accounts set username = 'x' where true`;
     })).rejects.toThrow(/permission denied/);
   });
+  it('visitors and members hold only the reads on this list', async () => {
+    const everyone = ['countries', 'currencies', 'games', 'public_availability', 'public_coach_games', 'public_coaches', 'public_reviews', 'public_showcase', 'public_taken_hours'];
+    const members = ['accounts', 'availability', 'booking_people', 'bookings', 'coach_games', 'coaches', 'dispute_files', 'disputes', 'messages', 'reschedules', 'reviews', 'showcase', 'uploads'];
+    const held = await sql`
+      select r.role, c.relname as name, p.privilege_type as can
+      from pg_class c cross join lateral aclexplode(coalesce(c.relacl, acldefault(case c.relkind when 'S' then 's' else 'r' end::"char", c.relowner))) p
+      join (values ('anon'), ('authenticated'), ('public')) r(role) on p.grantee = coalesce((select oid from pg_roles where rolname = r.role), 0)
+      where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S')
+      union all
+      select r.role, c.relname || '.' || a.attname, p.privilege_type
+      from pg_attribute a join pg_class c on c.oid = a.attrelid cross join lateral aclexplode(a.attacl) p
+      join (values ('anon'), ('authenticated'), ('public')) r(role) on p.grantee = coalesce((select oid from pg_roles where rolname = r.role), 0)
+      where c.relnamespace = 'public'::regnamespace`;
+    const list = (role: string) => held.filter((h) => h.role === role).map((h) => `${h.can} ${h.name}`).sort();
+    expect(list('public')).toEqual([]);
+    expect(list('anon')).toEqual(everyone.map((n) => `SELECT ${n}`).sort());
+    expect(list('authenticated')).toEqual([...everyone, ...members].map((n) => `SELECT ${n}`).sort());
+  });
+  it('visitors and members can run no function, and new things start closed', async () => {
+    const open = () => sql`
+      select r.role, p.proname from pg_proc p, (values ('anon'), ('authenticated')) r(role)
+      where p.pronamespace = 'public'::regnamespace and has_function_privilege(r.role, p.oid, 'execute')`;
+    expect(await open()).toEqual([]);
+    await sql.begin(async (tx) => {
+      await tx.unsafe('create table public.fresh (id serial); create function public.fresh_fn() returns int language sql as $$ select 1 $$');
+      const [can] = await tx`
+        select has_table_privilege('authenticated', 'public.fresh', 'select') as read, has_sequence_privilege('anon', 'public.fresh_id_seq', 'usage') as count,
+               has_function_privilege('anon', 'public.fresh_fn()', 'execute') as run`;
+      expect(can).toEqual({ read: false, count: false, run: false });
+      await tx.unsafe('drop table public.fresh; drop function public.fresh_fn()');
+    });
+  });
   it('every table has row-level security on', async () => {
     expect(await sql`select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity`).toHaveLength(0);
   });

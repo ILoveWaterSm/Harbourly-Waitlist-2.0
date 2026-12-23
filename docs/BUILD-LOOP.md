@@ -33,6 +33,7 @@ Tell the owner in a few plain sentences what works now. At an owner stop, don't 
 - Emails, refunds and payouts are rows written in the same transaction as the change that causes them, and sent afterwards.
 - Outside services (payments, phone codes, calls, image check, email) sit behind one small file each in `src/lib/services/`, with a stand-in used when its key is missing. A stand-in must never run on the live site.
 - Migrations are only added, never edited, once pushed.
+- New tables, views and functions are private until a migration grants them. `db.test.ts` lists every read that is allowed; change that list only on purpose.
 - `supabase/seed.sql`, `supabase/local/` and `TEST_LOGIN` never go near the live site.
 
 ## Look
@@ -65,9 +66,9 @@ Stage 3, accounts
 - [x] After-login order (setup, terms, back to the booking, dashboard), updated terms, sign in to continue, session expired
 
 Stage 4, book and pay
-- [ ] Pick a slot and hold it
-- [ ] Checkout summary, release, hold running out
-- [ ] Payments: stand-in, Stripe, Xendit, signed messages, payment return
+- [x] Pick a slot and hold it
+- [x] Checkout summary, release, hold running out
+- [x] Payments: stand-in, Stripe, Xendit, signed messages, payment return
 - [ ] Independent review
 
 Stage 5, manage the booking
@@ -141,17 +142,41 @@ Choices made:
 - A suspended account can only see a page saying so, with the support address.
 - Limits on tries are in `lib/limits.ts`.
 
+Book and pay (Stage 4). What later stages need:
+
+- **Stage 5's timed job must call `runOutAll()`** from `lib/bookings.ts`. Until then a lapsed hold counts as free everywhere, and is released when someone next touches it.
+- **Refunds:** money that arrives late or twice becomes a payment with status `returned`, a pending refund row in `transfers`, and a `payment_returned` email, all in one transaction. Stage 5 sends them. A refund goes to `payments.provider_charge`, and `transfers.payment_id` says which payment it belongs to.
+- **Emails now in the outbox:** `payment_received` (`data.as` is gamer or coach; the coach's must not show the fee or total), `hold_ended`, `payment_returned`. Write them with `putEmail` from `lib/outbox.ts`.
+- `bookings.commission_rate` is fixed when the time is held. Pass it to `settle` and `payout`; don't use today's rate.
+- Read the other person's name through the `booking_people` view. Only the gamer sees `payment` there. The gamer's own booking comes from `getOwnBooking`.
+- `/sessions/[id]` and `/coach/sessions/[id]` are linked from the confirmation page and emails, and don't exist until Stage 5.
+- Without keys, paying goes to a pretend page, `/test-pay/<ref>`, which is not found on the live site.
+- In click-throughs a gamer can hold one time only, so each step that holds a time uses its own gamer.
+
+Choices made:
+
+- One hold per gamer at a time. Holding another time lets go of the first.
+- Before a time is let go, its payment page is closed at the provider. If the provider says a payment is already finishing, the time stays held.
+- Only the provider's verified message confirms a booking. The return page just waits for it.
+- The phone check, for accounts without a checked number, is on the Pick a slot page.
+- docs.stripe.com and Xendit's docs couldn't be opened from here. Stripe was written from its own SDK's types, Xendit from search excerpts of its docs. As Xendit's exact message layout isn't confirmed, the code asks Xendit for the payment again and trusts only that answer.
+
 ## Waiting on the owner
 
+- **Payments, before the app can take money.** The Stripe and Xendit versions are tested only against a pretend provider. They are **untested against the real ones** until these are done:
+  1. **Ask Stripe first whether a Singapore account can pay coaches in Malaysia.** Its cross-border payout list names Singapore but not Malaysia, and other sources disagree. If not, Malaysian coaches need another payout route.
+  2. Stripe: an approved account with Connect. Turn on only payment methods that finish at once (cards, wallets, PayNow and similar). Add a webhook to `https://app.harbourly.gg/api/payments/stripe` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` and `checkout.session.expired`. Then `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` in Vercel.
+  3. Xendit: an approved account with Payment Sessions. Send payment session completed and expired messages to `https://app.harbourly.gg/api/payments/xendit`. Then `XENDIT_SECRET_KEY` and `XENDIT_WEBHOOK_TOKEN` in Vercel.
+  4. Try one payment and one refused card with each provider's test keys before the live ones.
 - **Sign-in, before the app can go live.** The real versions of sign-in and phone codes are written from the current documentation and tested only against a pretend provider. They are **untested against Supabase and Twilio** until these are done:
-  1. Supabase: the paused project turned back on (below), with the migrations run. In Authentication: Email provider on, "Confirm email" on, minimum password length 10, leaked password check on if the plan has it, IP address forwarding on under Rate Limits. Then `SUPABASE_URL` and a secret key (`sb_secret_...`, not the old service_role key) as `SUPABASE_SECRET_KEY` in Vercel.
+  1. Supabase: the migrations run on `harbourly-web` (below). In Authentication: Email provider on, "Confirm email" on, minimum password length 10, leaked password check on if the plan has it, IP address forwarding on under Rate Limits. Then `SUPABASE_URL` and a secret key (`sb_secret_...`, not the old service_role key) as `SUPABASE_SECRET_KEY` in Vercel.
   2. Google: an OAuth client in Google Cloud, with Supabase's callback address, and its ID and secret in Supabase's Google provider. Add `https://app.harbourly.gg/auth/callback` to Supabase's redirect addresses.
   3. Twilio: a Verify service (6 digits, SMS), an API key, the ten countries allowed under Verify geo permissions and Fraud Guard on. Then `TWILIO_VERIFY_SERVICE_SID`, `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET` in Vercel.
   4. `APP_URL=https://app.harbourly.gg` in Vercel. Never set `TEST_LOGIN` on the live site.
 
 - Preview link: a Vercel project with root folder `web`.
-- Database: permission to turn the paused Singapore Supabase project ("harbourly") back on. Don't restore it, or touch any Supabase project, without a yes.
-- Stripe and Xendit applications; a LiveKit account at its stage.
+- Database: the app's project is the new, empty `harbourly-web` (ref `mdfnnownwdprvtoqtelx`, Singapore), being connected outside this loop. The older `harbourly` project holds earlier data. Don't touch any Supabase project from a build session.
+- A LiveKit account at its stage.
 
 ## Stuck
 

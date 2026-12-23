@@ -13,6 +13,10 @@ create function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claims', true)::jsonb ->> 'sub', '')::uuid
 $$;
 grant usage on schema auth, public to anon, authenticated, service_role;
+-- Supabase opens everything new in public to these roles. Copied here so the tests catch what a migration forgets to close.
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
 
 -- What the stand-in for Twilio Verify remembers (src/lib/services/phone.standin.ts).
 create schema standin;
