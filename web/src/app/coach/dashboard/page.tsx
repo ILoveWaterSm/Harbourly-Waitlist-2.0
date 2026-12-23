@@ -20,18 +20,23 @@ import { formatTime, LIMITS } from '@/lib/time';
 import { rehearse, requireViewer, type Viewer } from '@/lib/viewer';
 import s from '../coach.module.css';
 import { Sent } from '../Sent';
+import { Live } from './Live';
 
 export const metadata: Metadata = { title: 'Coach dashboard' };
 /** Where a coach stands, and the next thing to do. Nothing about booking as a gamer shows here. */
 export default async function CoachDashboard() {
   const viewer = await requireViewer('/coach/dashboard');
   if (!viewer.coach) redirect('/coach/apply');
-  return <Shell viewer={viewer}><h1>Coach dashboard</h1><div className={s.state}><Suspense fallback={<Loading />}><Body viewer={viewer} /></Suspense></div></Shell>;
+  return <Shell viewer={viewer}><h1>Coach dashboard</h1><Suspense fallback={<div className={s.state}><Loading /></div>}><Body viewer={viewer} /></Suspense></Shell>;
 }
 
 async function load(viewer: Viewer) { await rehearse(); return (await getApplication(viewer.id))!; }
 async function Body({ viewer }: { viewer: Viewer }) {
   const a = await load(viewer).catch((e: unknown) => { console.error(e); return null; });
+  return a?.status === 'live' ? <Live viewer={viewer} /> : <div className={s.state}><Before a={a} viewer={viewer} /></div>;
+}
+/** Every state before going live, and after it has ended. */
+function Before({ a, viewer }: { a: Application | null; viewer: Viewer }) {
   if (!a) return <div role="alert"><Blank mascot title="We couldn’t load your dashboard" action={<Retry />}>Something went wrong on our side. Nothing you entered is lost.</Blank></div>;
   const zone = viewer.zone;
   switch (a.status) {
@@ -46,8 +51,7 @@ async function Body({ viewer }: { viewer: Viewer }) {
     case 'not_eligible': return <Now title="You can’t coach on Harbourly"><p>The team has closed your application, and you can’t apply again. You can still book sessions as a gamer.</p><p>If you think this is a mistake, write to {SUPPORT_EMAIL}.</p></Now>;
     case 'suspended': case 'banned': return <Now title={a.status === 'banned' ? 'You can’t coach on Harbourly any more' : 'Your coach profile is suspended'}><p>Gamers can’t see your profile or book you. To talk about it, write to {SUPPORT_EMAIL}.</p></Now>;
     case 'approved': return <ToDo who={viewer.id} />;
-    // Stage 9 puts the coach's day here: sessions, requests, earnings, reviews.
-    case 'live': return <Now title="You’re live on Harbourly" action={<div className={s.buttons}><ButtonLink href={`/coaches/${viewer.username}`}>View your profile</ButtonLink><ButtonLink look="secondary" href="/coach/sessions">Coach sessions</ButtonLink></div>}><p>Gamers can find your profile and book you. We’ll email you as soon as someone does.</p></Now>;
+    case 'live': return null;
   }
 }
 /** What's left before going live. The first thing they can do has the green button; what waits on someone else has none. */

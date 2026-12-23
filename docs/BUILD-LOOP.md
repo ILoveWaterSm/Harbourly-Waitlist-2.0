@@ -94,7 +94,7 @@ Stage 8, become a coach
 - [x] Coach dashboard before going live; independent review
 
 Stage 9, run a profile
-- [ ] Coach dashboard when live; coach profile settings; rank update; add a game; preview
+- [x] Coach dashboard when live; coach profile settings; rank update; add a game; preview
 - [ ] New Coach label, reliability counts
 - [ ] Account settings, delete account
 - [ ] **Stop: the owner reviews the whole app**

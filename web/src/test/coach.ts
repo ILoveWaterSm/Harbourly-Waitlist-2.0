@@ -19,5 +19,16 @@ export async function approved(country = 'SG') {
   await sql`update coaches set status = 'submitted', submitted_at = now() where id = ${who.id}`; await sql`update coach_games set status = 'under_review' where id = ${g!.id}`; await sql`select team.approve_coach(${who.username})`;
   return { ...who, game: g!.id as string };
 }
+/** A coach gamers can book: everything done, one hour a week, Valorant at S$45. */
+export async function live() {
+  const who = await approved(), sql = db();
+  await sql`update coaches set display_name = 'New Coach', bio = 'x', languages = '{English}', profile_done_at = now(), payout_provider = 'stripe', payout_account = ${'test_' + who.username}, payout_status = 'verified', payout_submitted = true where id = ${who.id}`;
+  await sql`insert into availability values (${who.id}, 1, 19)`; await sql`update coach_games set price = 4500 where id = ${who.game}`; await sql`select go_live(${who.id})`;
+  return who;
+}
 /** Takes away everyone made here, so tests that count coaches still can. */
-export const goodbye = () => db()`delete from auth.users where id = any(${made})`;
+export const goodbye = () => db().begin(async (tx) => {
+  const theirs = tx`(select id from bookings where coach_id = any(${made}) or gamer_id = any(${made}))`;
+  for (const t of ['transfers', 'payments', 'coach_incidents', 'disputes', 'reviews', 'taken_hours']) await tx`delete from ${tx(t)} where booking_id in ${theirs}`;
+  await tx`delete from bookings where id in ${theirs}`; await tx`delete from auth.users where id = any(${made})`;
+});

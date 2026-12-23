@@ -34,11 +34,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function CoachProfile({ params, searchParams }: Props) {
   const coach = await find(params), viewer = await getViewer(), locale = await getLocale();
   const { currencies } = await getReference(viewer?.id ?? null);
-  const own = viewer?.id === coach.id, currency = currencies.get(coach.currency)!, mine = currencies.get(locale.currency)!;
-  const asked = Math.ceil(Number((await searchParams).reviews) / REVIEWS) * REVIEWS, showing = Number.isFinite(asked) && asked > REVIEWS ? asked : REVIEWS;
+  // The coach can look at it exactly as a gamer would.
+  const asks = await searchParams, preview = viewer?.id === coach.id && asks.preview !== undefined, own = viewer?.id === coach.id && !preview, currency = currencies.get(coach.currency)!, mine = currencies.get(locale.currency)!;
+  const asked = Math.ceil(Number(asks.reviews) / REVIEWS) * REVIEWS, showing = Number.isFinite(asked) && asked > REVIEWS ? asked : REVIEWS;
   const banner = imageUrl(coach.banner);
   return (
     <Shell viewer={viewer} action={!own}>
+      {preview && <div className={s.preview}><p><b>This is a preview.</b> It’s exactly what gamers see, in your currency and time zone.</p><TextLink href="/coach/profile">Back to editing</TextLink></div>}
       <p className={s.back}><TextLink quiet href="/coaches">Back to all coaches</TextLink></p>
       <Card lit flush>
         <div className={s.banner}>
@@ -58,7 +60,7 @@ export default async function CoachProfile({ params, searchParams }: Props) {
             <div className={s.own}>
               <p><b>This is your profile</b></p>
               <p className={s.muted}>Gamers see a Book a session button here. You can’t book yourself.</p>
-              <TextLink href="/coach/profile">Edit profile</TextLink>
+              <p className={s.links}><TextLink href="/coach/profile">Edit profile</TextLink><TextLink href={`/coaches/${coach.username}?preview=1`}>Preview</TextLink></p>
             </div>
           ) : (
             <div className={s.book}>
@@ -69,13 +71,13 @@ export default async function CoachProfile({ params, searchParams }: Props) {
         </header>
       </Card>
       <Suspense fallback={<BodyLoading />}>
-        <Body {...{ coach, own, currency, mine, showing }} zone={locale.zone} viewerId={viewer?.id ?? null} />
+        <Body {...{ coach, own, preview, currency, mine, showing }} zone={locale.zone} viewerId={viewer?.id ?? null} />
       </Suspense>
     </Shell>
   );
 }
 
-type BodyProps = { coach: Coach; own: boolean; currency: Currency; mine: Currency; zone: string; showing: number; viewerId: string | null };
+type BodyProps = { coach: Coach; own: boolean; preview: boolean; currency: Currency; mine: Currency; zone: string; showing: number; viewerId: string | null };
 
 async function load({ coach, showing, viewerId }: BodyProps) {
   await rehearse();
@@ -84,7 +86,7 @@ async function load({ coach, showing, viewerId }: BodyProps) {
 }
 
 async function Body(props: BodyProps) {
-  const { coach, own, currency, mine, zone, showing } = props;
+  const { coach, own, preview, currency, mine, zone, showing } = props;
   const data = await load(props).catch((e: unknown) => { console.error(e); return null; });
   if (!data) return (
     <div className={s.failed} role="alert">
@@ -123,7 +125,7 @@ async function Body(props: BodyProps) {
           ? <p className={s.muted}>No reviews yet. They show here after {coach.name}’s sessions.</p>
           : <>
               <ul id="reviews">{data.reviews.map((r) => <ReviewItem key={r.id} review={r} zone={zone} />)}</ul>
-              {coach.reviews > REVIEWS && <LoadMore list="reviews" href={`/coaches/${coach.username}?reviews=${showing + REVIEWS}`} shown={data.reviews.length} total={coach.reviews} label="Show more reviews" busyLabel="Loading more reviews" />}
+              {coach.reviews > REVIEWS && <LoadMore list="reviews" href={`/coaches/${coach.username}?${preview ? 'preview=1&' : ''}reviews=${showing + REVIEWS}`} shown={data.reviews.length} total={coach.reviews} label="Show more reviews" busyLabel="Loading more reviews" />}
             </>}
       </section>
     </div>

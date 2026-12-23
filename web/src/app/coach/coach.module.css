@@ -97,3 +97,13 @@
   .todo { grid-template-columns: 24px minmax(0, 1fr); padding: var(--space-5); }
   .todo > a { grid-column: 2; justify-self: start; }
 }
+
+/* Running a live profile */
+.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-6); max-width: 760px; margin-bottom: var(--space-5); }
+.pieceDo { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); }
+.listing { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-5); padding: var(--space-5) var(--space-6); }
+.listing + .listing { border-top: 1px solid var(--line); }
+.listing h3 { font: 600 16.5px/1.4 var(--font-body); }
+.listing p { color: var(--muted); font-size: 15px; line-height: 1.5; }
+.listing .late { color: var(--amber); }
+.more { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-10); max-width: 760px; margin-top: var(--space-14); }

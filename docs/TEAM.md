@@ -23,6 +23,20 @@ select team.not_eligible ('USERNAME');                                          
 - If a coach in the Philippines writes that we couldn't tell whether their payout account was made, look for their email in Xendit's list of sub-accounts. If it's there: `select team.set_payout_account('USERNAME', 'ACCOUNT-ID');`. If not: `select team.set_payout_account('USERNAME');` lets them start again.
 - Nobody is told of a new application yet, so look every day.
 
+## New games and new ranks
+
+A live coach can add a game or update a rank. Gamers see nothing of it until you say yes; with a new rank, they keep seeing the old one.
+
+```sql
+select * from team.listings;                                                      -- waiting for an answer, the longest first
+select * from team.rank_proof where coach = 'USERNAME' and not earlier;           -- the screenshots for it; "earlier" ones were for a question already answered
+select team.approve_game('USERNAME', 'valorant');                                 -- it's on their profile at once
+select team.decline_game('USERNAME', 'valorant', 'proof_unclear', 'A note.');     -- they can send it again with other screenshots
+```
+
+- The reasons are `rank_not_shown`, `proof_unclear`, `rank_too_low` and `other`. The note is optional, except with `other`, and **they read it**.
+- Look every day, as with applications: nobody is told yet.
+
 ## Reports
 
 ```sql

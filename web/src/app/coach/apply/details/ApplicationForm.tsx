@@ -10,7 +10,7 @@ import { Icon } from '@/components/Icon';
 import { Notice } from '@/components/Notice';
 import { hasChanged, LONGEST, TO_CHANGE, type Answers, type AppliedGame, type Section } from '@/lib/application';
 import s from '../../coach.module.css';
-import { dropGame, keepDraft, pickGame, review } from '../actions';
+import { dropGame, dropProof, keepDraft, pickGame, review } from '../actions';
 import { Proofs } from './Proofs';
 
 const PAUSE = 800;
@@ -61,7 +61,7 @@ export function ApplicationForm({ first, all, flagged, sent, wait }: Props) {
           <li key={g.id} className={s.game}>
             <div className={s.gameHead}><h3>{g.name}</h3><TextButton quiet disabled={!!working} aria-label={`Remove ${g.name}`} onClick={() => void games(g.id, dropGame(g.id))}>{working === g.id ? 'Removing…' : 'Remove'}</TextButton></div>
             <TextField label="Rank or top achievement" name={`rank-${g.id}`} maxLength={LONGEST.rank} autoComplete="off" value={g.rank} onChange={(e) => type(game(g.id, () => ({ rank: e.target.value })))} hint="As the game shows it, like Immortal 2 or Mythical Glory, 85 stars." error={problems[`rank-${g.id}`]} />
-            <Proofs game={g} error={g.proofs.length ? undefined : problems[`proof-${g.id}`]} onChange={(edit) => put({ ...latest.current, ...game(g.id, (x) => ({ proofs: edit(x.proofs) })) })} busy={(yes) => setAdding((n) => n + (yes ? 1 : -1))} />
+            <Proofs game={g} drop={dropProof} error={g.proofs.length ? undefined : problems[`proof-${g.id}`]} onChange={(edit) => put({ ...latest.current, ...game(g.id, (x) => ({ proofs: edit(x.proofs) })) })} busy={(yes) => setAdding((n) => n + (yes ? 1 : -1))} />
           </li>
         ))}</ul></Card>}
         {left.length > 0 && <div className={s.picks} role="group" aria-label="Add a game">{left.map((g) => (

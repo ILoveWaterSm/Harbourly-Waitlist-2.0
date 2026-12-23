@@ -33,9 +33,9 @@ export const missing = (p: Setup): Step[] => STEPS.filter((s) => (s === 'about' 
 type Fields = Record<string, string>;
 /** What came of saving: problems by field, or none. 'gone' if their profile can't be set up any more. */
 export type Saved = { fields: Fields } | 'gone' | null;
-/** Changes a profile that is being set up, and no other. */
+/** Changes the profile of a coach who is setting up or live, and no other. */
 const change = (who: string, work: (tx: Tx) => Promise<unknown>) => db().begin(async (tx) => {
-  const [c] = await tx`select id from coaches where id = ${who} and status = 'approved' for update`;
+  const [c] = await tx`select id from coaches where id = ${who} and status in ('approved', 'live') for update`;
   if (!c) return 'gone';
   await work(tx); return null;
 }) as Promise<'gone' | null>;
@@ -62,14 +62,15 @@ export async function saveHours(who: string, typed: string[]): Promise<Saved> {
 export async function savePrices(who: string, typed: Record<string, { price: string; credentials: string[] }>): Promise<Saved> {
   const p = await getSetup(who), fields: Fields = {};
   if (!p) return 'gone';
-  const rows = p.games.map((g) => {
-    const t = typed[g.id] ?? { price: '', credentials: [] }, price = t.price.trim(), credentials = t.credentials.map(oneLine).filter(Boolean).slice(0, PROFILE.credentials);
+  // A game that wasn't on their page yet, because the team has just approved it, stays as it is.
+  const rows = p.games.filter((g) => typed[g.id]).map((g) => {
+    const t = typed[g.id]!, price = t.price.trim(), credentials = t.credentials.map(oneLine).filter(Boolean).slice(0, PROFILE.credentials);
     const problem = price ? priceProblem(price, p.currency, p.floor) : null;
     if (problem) fields[`price-${g.id}`] = problem;
     if (credentials.some((c) => c.length > PROFILE.credential)) fields[`lines-${g.id}`] = `Keep each line to ${PROFILE.credential} characters.`;
     return { id: g.id, price: price && !problem ? readPrice(price, p.currency) : null, credentials };
   });
-  if (!Object.keys(fields).length && !rows.some((r) => r.price)) fields[`price-${rows[0]?.id}`] = 'Set a price for at least one game.';
+  if (!Object.keys(fields).length && !rows.some((r) => r.price) && !p.games.some((g) => g.price && !typed[g.id])) fields[`price-${rows[0]?.id ?? p.games[0]?.id}`] = 'Set a price for at least one game.';
   if (Object.keys(fields).length) return { fields };
   return change(who, async (tx) => { for (const r of rows) await tx`update coach_games set price = ${r.price}, credentials = ${r.credentials} where id = ${r.id} and coach_id = ${who} and status = 'approved'`; });
 }

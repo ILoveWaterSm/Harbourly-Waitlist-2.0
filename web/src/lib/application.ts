@@ -17,6 +17,8 @@ export const REJECTIONS = {
   other: 'Something needs changing. The team’s note says what.',
 } as const;
 export type Rejection = keyof typeof REJECTIONS;
+/** The ones that fit a single game or rank. The team picks one in `team.decline_game`. */
+export type GameRejection = Exclude<Rejection, 'link' | 'story'>;
 /** What to do about it, by the part the team pointed at. */
 export const TO_CHANGE: Record<Section | 'any', string> = {
   games: 'Change a rank or its screenshots', link: 'Change or remove your profile link', story: 'Change what you wrote about coaching', any: 'Change your application',

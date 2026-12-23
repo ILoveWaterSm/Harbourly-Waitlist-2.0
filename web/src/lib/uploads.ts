@@ -20,22 +20,23 @@ const raw = (id: string) => `raw/${id}`;
 /** Where a public picture is, in the public bucket. */
 const shown = (kind: Public, id: string) => `${kind}/${id}.webp`;
 
-/** What someone wants to add: evidence for a report, a screenshot that proves the rank of one of their games, or a picture for their profile. */
-export type Want = { kind: Kind; name: string; type: string; bytes: number; game?: string };
+/** What someone wants to add: evidence for a report, a screenshot that proves the rank of one of their games, or a picture for their profile. `replaces` is the showcase image it takes the place of. */
+export type Want = { kind: Kind; name: string; type: string; bytes: number; game?: string; replaces?: string };
 
-/** The game a proof is for, while its application can still be changed. Locks the application, so nothing lands in one that has been sent. */
+/** The game a proof is for, while its rank can still be changed: in an open application, or a live coach's own game with nothing at the team. Locks the coach, so nothing lands in one that has been sent. */
 const proving = async (tx: Tx, who: string, game: string | null | undefined) => (game && UUID.test(game)
-  ? await tx`select g.id from coach_games g join coaches c on c.id = g.coach_id where g.id = ${game} and c.id = ${who} and c.status in ('draft', 'rejected') for update of c` : []).length > 0;
+  ? await tx`select g.id from coach_games g join coaches c on c.id = g.coach_id where g.id = ${game} and c.id = ${who} and (c.status in ('draft', 'rejected') or c.status = 'live' and g.status <> 'under_review' and g.pending_rank is null) for update of c` : []).length > 0;
 const FULL = `You can add up to ${MOST_FILES} images for each game.`;
 
 /** Makes room for one file, and gives back where the browser puts it. */
-export async function startUpload(who: string, { kind, name, type, bytes, game }: Want) {
+export async function startUpload(who: string, { kind, name, type, bytes, game, replaces }: Want) {
   const problem = fileProblem(name, type, bytes, kind);
   if (problem) return { problem };
   if (kind === 'rank_proof' && !await db().begin((tx) => proving(tx, who, game))) return { problem: CLOSED };
   if ((kind === 'banner' || kind === 'showcase') && !(await db()`select from coaches where id = ${who} and status in ('approved', 'live')`).length) return { problem: NOT_NOW };
   const id = crypto.randomUUID(), url = await files().door(raw(id));
-  await db()`insert into uploads (id, owner_id, kind, path, mime, bytes, file_name, check_status, coach_game_id) values (${id}, ${who}, ${kind}, ${raw(id)}, ${type}, ${bytes}, ${name}, 'private', ${kind === 'rank_proof' ? game! : null})`;
+  await db()`insert into uploads (id, owner_id, kind, path, mime, bytes, file_name, check_status, coach_game_id, replaces) values (${id}, ${who}, ${kind}, ${raw(id)}, ${type}, ${bytes}, ${name}, 'private', ${kind === 'rank_proof' ? game! : null},
+    ${kind === 'showcase' && replaces && UUID.test(replaces) ? db()`(select id from uploads where id = ${replaces} and owner_id = ${who} and kind = 'showcase')` : null})`;
   return { id, url };
 }
 
@@ -63,7 +64,7 @@ export async function finishUpload(who: string, id: string): Promise<string | nu
       // Asked twice at once: the other one has kept it, and the application may even have been sent since. Its file has to stay.
       if ((await tx`select from uploads where id = ${id} and ready_at is not null`).length) return null;
       if (!open) return CLOSED;
-      const [has] = await tx<{ n: number }[]>`select count(*)::int as n from uploads where coach_game_id = ${row!.game} and kind = 'rank_proof' and ready_at is not null and id <> ${id}`;
+      const [has] = await tx<{ n: number }[]>`select count(*)::int as n from uploads where coach_game_id = ${row!.game} and kind = 'rank_proof' and ready_at is not null and answered_at is null and id <> ${id}`;
       if (has!.n >= MOST_FILES) return FULL;
     }
     await tx`update uploads set path = ${path}, mime = ${clean.mime}, bytes = ${clean.body.length}, ready_at = now() where id = ${id} and ready_at is null and check_status <> 'refused'`;
@@ -100,11 +101,14 @@ async function publish(who: string, id: string, { kind, name }: { kind: Public; 
   const r = await db().begin(async (tx) => {
     const old = await holding(tx, who, kind);
     if (!old) return { why: NOT_NOW };
-    const [row] = await tx`update uploads set path = ${path}, mime = 'image/webp', bytes = ${made.kept.length}, check_status = 'passed', ready_at = now() where id = ${id} and ready_at is null and check_status <> 'refused' returning id`;
+    const [row] = await tx`update uploads set path = ${path}, mime = 'image/webp', bytes = ${made.kept.length}, check_status = 'passed', ready_at = now() where id = ${id} and ready_at is null and check_status <> 'refused' returning replaces`;
     if (!row) return {};
     if (kind === 'avatar') await tx`update accounts set avatar_path = ${path} where id = ${who}`;
     else if (kind === 'banner') await tx`update coaches set banner_path = ${path} where id = ${who}`;
     else {
+      // In place of another: that one stays up until now, and its caption stays with its place.
+      const [was] = row.replaces ? await tx<{ path: string }[]>`update showcase s set upload_id = ${id} from uploads u where u.id = s.upload_id and s.coach_id = ${who} and s.upload_id = ${row.replaces} returning u.path` : [];
+      if (was) return { gone: await letGo(tx, who, was.path) };
       const [has] = await tx<{ n: number }[]>`select count(*)::int as n from showcase where coach_id = ${who}`;
       if (has!.n >= MOST_FILES) { await detach(tx, who, tx`id = ${id}`); return { why: `Your showcase can have up to ${MOST_FILES} images.`, gone: path }; }
       await tx`insert into showcase (coach_id, position, upload_id) values (${who}, ${has!.n + 1}, ${id})`;
@@ -143,7 +147,14 @@ export async function removePicture(who: string, kind: Public, id?: string) {
   tidyUp(gone);
 }
 
-const CLOSED = 'Your application can’t be changed right now. Open it again to see how it stands.';
+const CLOSED = 'This can’t be changed right now. Reload the page to see how it stands.';
+
+/** Moves a showcase image one place towards the start or the end, changing places with the one there. */
+export const movePiece = (who: string, id: string, by: 1 | -1) => db().begin(async (tx) => {
+  if (!UUID.test(id) || !await holding(tx, who, 'showcase')) return;
+  const [a] = await tx<{ at: number }[]>`select position as at from showcase where coach_id = ${who} and upload_id = ${id}`, to = (a?.at ?? 0) + by;
+  if (a && (await tx`select from showcase where coach_id = ${who} and position = ${to}`).length) await tx`update showcase set position = case position when ${to} then ${a.at}::int else ${to}::int end where coach_id = ${who} and position in (${a.at}, ${to})`;
+});
 
 /** Lets go of files at once: nothing shows them any more. The timed job deletes them once nothing new can land at their address. */
 export const detach = (tx: Tx, who: string, which: ReturnType<Tx>) => tx`update uploads set check_status = 'refused', ready_at = null, coach_game_id = null where owner_id = ${who} and ${which}`;

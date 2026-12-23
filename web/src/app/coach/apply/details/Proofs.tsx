@@ -7,10 +7,9 @@ import type { AppliedGame, Proof } from '@/lib/application';
 import { fileProblem, MOST_FILES, TYPES } from '@/lib/evidence';
 import f from '@/components/Field.module.css';
 import s from '../../coach.module.css';
-import { dropProof } from '../actions';
 
-/** The screenshots behind one rank. Each is sent as soon as it's chosen, and stays with the draft. */
-export function Proofs({ game, error, onChange, busy }: { game: AppliedGame; error?: string; onChange: (edit: (all: Proof[]) => Proof[]) => void; busy: (yes: boolean) => void }) {
+/** The screenshots behind one rank. Each is sent as soon as it's chosen, and stays with the draft. `drop` takes one away. */
+export function Proofs({ game, drop: dropProof, error, onChange, busy }: { game: Pick<AppliedGame, 'id' | 'name' | 'proofs'>; drop: (id: string) => Promise<{ done?: boolean; error?: string }>; error?: string; onChange: (edit: (all: Proof[]) => Proof[]) => void; busy: (yes: boolean) => void }) {
   const [coming, setComing] = useState<string[]>([]), [problems, setProblems] = useState<string[]>([]), [going, setGoing] = useState<string[]>([]), input = useRef<HTMLInputElement>(null), id = useId();
   const n = game.proofs.length + coming.length, wrong = [...problems, ...(error && !problems.length ? [error] : [])];
   const choose = async (list: FileList) => {
@@ -19,7 +18,7 @@ export function Proofs({ game, error, onChange, busy }: { game: AppliedGame; err
     if (input.current) input.current.value = '';
     const now = good.slice(0, Math.max(0, room)); setProblems(bad); setComing(now.map((x) => x.name)); busy(true);
     for (const x of now) {                       // one at a time: checking one is a lot of work
-      const r = await upload(x, 'rank_proof', game.id);
+      const r = await upload(x, 'rank_proof', { game: game.id });
       if ('id' in r) onChange((all) => [...all, { id: r.id, name: x.name }]); else setProblems((p) => [...p, r.problem]);
       setComing((all) => all.slice(1));
     }

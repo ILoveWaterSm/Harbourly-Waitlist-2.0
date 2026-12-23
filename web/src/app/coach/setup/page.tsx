@@ -25,8 +25,10 @@ const LEAD: Record<Step, string> = {
 export default async function SetUp({ searchParams }: PageProps<'/coach/setup'>) {
   const viewer = await requireViewer('/coach/setup'), p = await getSetup(viewer.id);
   if (!p) redirect('/coach/apply');
+  const asked = (await searchParams).step;
+  if (p.status === 'live') redirect(`/coach/profile?part=${STEPS.find((x) => x === asked) ?? 'about'}`);
   if (p.status !== 'approved') redirect('/coach/dashboard');
-  const asked = (await searchParams).step, left = missing(p), step = STEPS.find((x) => x === asked) ?? left[0] ?? (p.done ? 'about' : 'showcase');
+  const left = missing(p), step = STEPS.find((x) => x === asked) ?? left[0] ?? (p.done ? 'about' : 'showcase');
   const shown = <T extends { path: string }>(x: T) => ({ ...x, path: imageUrl(x.path)! });
   return (
     <Shell viewer={viewer} focus narrow>
