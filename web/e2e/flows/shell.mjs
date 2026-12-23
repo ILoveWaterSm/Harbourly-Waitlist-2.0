@@ -5,7 +5,7 @@ export default {
     ok(p.url().endsWith('/coaches'), 'home should lead a visitor to Browse coaches');
     await p.getByRole('link', { name: 'Log in' }).waitFor();
     ok(await p.getByRole('navigation').count() === 0, 'a visitor should have no sidebar');
-    ok(await p.getByText('15 coaches').isVisible(), 'coach count from the database');
+    await p.getByRole('heading', { name: '15 coaches' }).waitFor(); // streams in after the shell
     await fits(p); await shot(p, 'shell-guest');
   },
   'gamer sees their sidebar with the current page marked': async ({ open, ok, shot, fits }) => {
