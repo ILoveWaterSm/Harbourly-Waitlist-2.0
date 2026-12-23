@@ -45,7 +45,7 @@
 .who a:focus-visible::after { outline: 2px solid var(--ink); outline-offset: -4px; border-radius: var(--radius-lg); }
 .who small { color: var(--muted); font-size: 14px; }
 .when { color: var(--ink-sub); font-size: 15px; }
-.tight { grid-template-columns: 40px minmax(0, 1fr); padding-inline: var(--space-5); }
+.row.tight { grid-template-columns: 40px minmax(0, 1fr); padding-inline: var(--space-6); }
 .tight .when, .tight .how { grid-column: 2; }
 @media (hover: hover) { .row:has(a):hover { background: #13233c59; } }
 
@@ -54,4 +54,5 @@
 @media (max-width: 700px) {
   .row { grid-template-columns: 40px minmax(0, 1fr); padding-inline: var(--space-4); }
   .when, .how { grid-column: 2; }
+  .row.tight { padding-inline: var(--space-5); }
 }

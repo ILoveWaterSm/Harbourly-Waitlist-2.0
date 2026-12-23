@@ -80,17 +80,18 @@ function toolkit(problems, contexts) {
   };
   /** The top of the hour that is `hours` from now, or less than an hour sooner. */
   const near = (hours) => new Date(Math.floor(Date.now() / 36e5 + hours) * 36e5);
+  const alone = (work) => sql.begin(async (tx) => { await tx`select pg_advisory_xact_lock(1)`; return work(tx); });   // steps share the coaches' calendars
   /** Moves a booking's start, taking the hour from whoever had it. */
-  const startAt = async (id, at) => { await sql`delete from taken_hours where starts_at = ${at} and coach_id = (select coach_id from bookings where id = ${id})`; await sql`update bookings set starts_at = ${at} where id = ${id}`; };
+  const startAt = (id, at) => alone(async (sql) => { await sql`delete from taken_hours where starts_at = ${at} and coach_id = (select coach_id from bookings where id = ${id})`; await sql`update bookings set starts_at = ${at} where id = ${id}`; });
   /** A booking as if it had been made and paid for on the site. Gives back its id. */
-  const booking = async (gamer, coach, at, status = 'confirmed', more = {}) => {
+  const booking = (gamer, coach, at, status = 'confirmed', more = {}) => alone(async (sql) => {
     await sql`delete from taken_hours where coach_id = ${idOf(coach)} and starts_at = ${at}`;
     const [g] = await sql`select l.game_id, l.price, a.currency from coach_games l join accounts a on a.id = l.coach_id where l.coach_id = ${idOf(coach)} order by l.price limit 1`, fee = Math.round(g.price * 0.06);
     const [b] = await sql`insert into bookings ${sql({ coach_id: idOf(coach), gamer_id: idOf(gamer), game_id: g.game_id, currency: g.currency, price: g.price, platform_fee: fee, starts_at: at, status,
       hold_expires_at: new Date(Date.now() + 30 * 60_000), confirmed_at: status === 'pending_payment' || status === 'expired' ? null : new Date(Date.now() - 3 * 864e5), ...more })} returning id`;
     if (status !== 'pending_payment' && status !== 'expired') await sql`insert into payments (booking_id, provider, provider_ref, provider_charge, status, amount, currency, paid_at) values (${b.id}, 'test', ${'ref_' + b.id}, ${'ch_' + b.id}, 'paid', ${g.price + fee}, ${g.currency}, now())`;
     return b.id;
-  };
+  });
   /** Runs the timed job, as the database does every minute. */
   const job = () => fetch(`${base}/api/jobs`, { method: 'POST' }).then(async (r) => ok(r.ok, 'timed job: ' + await r.text()));
   /** Logs a page's browser in for real, with a session cookie. */

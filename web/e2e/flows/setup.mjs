@@ -31,7 +31,7 @@ export default {
     await fill(p, { username: 'SnapKing' }); ok(await p.locator('form [aria-invalid]').count() === 1, 'problems go as they are fixed, leaving only the phone'); await prove(p, sql); await shot(p, 'details-filled'); await finish(p);
     await p.getByText('snapking is taken').waitFor(); ok(await p.getByLabel('Year').inputValue() === '1999' && await p.getByLabel(/I agree/).isChecked(), 'the rest stays');
     const mine = handle(); await p.getByLabel('Username').fill('@' + mine.toUpperCase()); await finish(p);
-    await p.waitForURL('**/dashboard'); await heading(p, `Welcome, ${mine}`);
+    await p.waitForURL('**/dashboard'); await heading(p, new RegExp(`^Good .*, ${mine}$`));
     const a = await accountOf(sql, u.id);
     ok(a.username === mine && a.country === 'SG' && a.currency === 'SGD' && a.time_zone === 'Asia/Singapore' && a.phone_verified_at && a.terms_version && a.terms_accepted_at, 'account row');
     ok((await sql`select 1 from phone_checks where user_id = ${u.id}`).length === 0, 'the proven number is used up');

@@ -73,7 +73,7 @@ Stage 4, book and pay
 
 Stage 5, manage the booking
 - [x] Session detail before the session, both roles; My sessions; Coach sessions
-- [ ] Gamer dashboard and To do page
+- [x] Gamer dashboard and To do page
 - [x] Cancelling and refunds; timed jobs; email sending and reminders
 - [x] Rescheduling
 
@@ -165,8 +165,35 @@ Choices made:
 - The phone check, for accounts without a checked number, is on the Pick a slot page.
 - docs.stripe.com and Xendit's docs couldn't be opened from here. Stripe was written from its own SDK's types, Xendit from search excerpts of its docs. As Xendit's exact message layout isn't confirmed, the code asks Xendit for the payment again and trusts only that answer.
 
+Manage the booking (Stage 5). What later stages need:
+
+- **Timed job:** `/api/jobs` runs `runJobs()` in `lib/jobs.ts` every minute: ending sessions, reminders, lapsed requests and holds, new terms, refunds, emails. Each part must be safe to run twice at once. New timed work goes there. In click-throughs, `job()` runs it.
+- **Stage 6:** Join leads to `/sessions/[id]/live` for both roles, and doesn't exist yet. It is offered from 10 minutes before the start to the end. `endSessions` moves a booking still `confirmed` or `in_session` to `pending_confirmation` an hour after its start and sets `release_at` 72 hours later. If a session ends earlier by agreement, do the same and write the same `session_ended` email with the same key.
+- **Stage 7:** payouts from late cancellations already wait in `transfers` (`kind = 'payout'`, `pending`). `sendRefunds` in `lib/refunds.ts` only takes refunds, and is the pattern to copy. Auto-release after 72 hours isn't built. The dashboard's "Confirm or report a problem" and "Leave a review" lead to `/sessions/[id]`, whose panels for later states (`Other` in `SessionPage.tsx`) only explain; add the buttons there. A report a coach files doesn't show on the gamer's dashboard yet.
+- **Stage 10:** `transfers.status = 'failed'` means a refund needs a person. `emails` with 10 `attempts` and no `sent_at` was never delivered. Alert on both.
+- **Emails:** add a kind to `compose()` in `lib/emails.ts`, then write it with `putEmail`. The words are put together when it is sent, so they match the booking then; returning null marks it `skipped`. The coach's version must never show the gamer's total or refund.
+- **Click-throughs:** `gamer()` makes a gamer of the step's own, `booking(gamer, coach, near(hours), status)` a paid booking, `startAt` moves one. Rule tests share one database, so test files run one after another.
+- `gamer_refund` is private on `bookings` and read through `booking_people`, by the gamer only.
+
+Choices made:
+
+- A session page has one address per role, `/sessions/[id]` and `/coach/sessions/[id]`. Cancelling and asking for a new time are steps in the address (`?step=cancel`, `?step=move`).
+- The coach's cancel step says the gamer is "refunded in full" without the amount, because coaches never see the platform fee. The mockup showed it.
+- If the last hour begins while someone is deciding, nothing is cancelled until they have seen the new amount.
+- After declining a coach's request, the gamer can cancel for a full refund at any time before the start, until they press "Keep original time". This isn't in To do; the session page asks.
+- An offered time can be picked only while it is at least 2 hours away, as for a new booking. Offers themselves must be at least 24 hours away.
+- Withdrawing a request sends no email, as DECISIONS.md lists none.
+- Reminders go only to sessions that were settled by then, so booking for tonight doesn't bring a "24 hours before" email.
+- The dashboard's Coming up says when Join opens and links to the session, without a second, disabled Join button.
+- The review window counts from when the session is completed.
+
 ## Waiting on the owner
 
+- **Emails, refunds and the timed job, before the app can go live.** Without the first two, nobody gets a verification link and nothing happens by itself. The real email and refund versions are written from the providers' own packages, as their documentation couldn't be opened from here, and tested only against a pretend provider. They are **untested against Resend, Stripe and Xendit** until these are done:
+  1. Resend: a sending API key for `harbourly.gg` as `RESEND_API_KEY` in Vercel. Emails come from `hello@harbourly.gg`, with replies to `support@harbourly.gg`, so check that address is read. Check the plan's daily limit suits the number of emails.
+  2. A long random `JOBS_SECRET` in Vercel, then run `web/supabase/live/timed-job.sql` once in the live project with the same secret.
+  3. Stripe: add `refund.failed` to the webhook below. Try one full and one half refund with test keys.
+  4. Xendit: try one full and one half refund with test keys. Check that the refund's `status` says `SUCCEEDED`, `FAILED` or `CANCELLED` when it ends; those words aren't confirmed, and any other counts as still waiting. Xendit may refuse part refunds for some payment methods, and those would need sending by hand.
 - **Payments, before the app can take money.** The Stripe and Xendit versions are tested only against a pretend provider. They are **untested against the real ones** until these are done:
   1. **Ask Stripe first whether a Singapore account can pay coaches in Malaysia.** Its cross-border payout list names Singapore but not Malaysia, and other sources disagree. If not, Malaysian coaches need another payout route.
   2. Stripe: an approved account with Connect. Turn on only payment methods that finish at once (cards, wallets, PayNow and similar). Add a webhook to `https://app.harbourly.gg/api/payments/stripe` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` and `checkout.session.expired`. Then `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` in Vercel.

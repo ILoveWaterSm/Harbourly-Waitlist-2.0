@@ -69,7 +69,7 @@ export default {
     }
     ok(seen[0] === seen[1], 'same words');
     await fill(p, 'SnapKing@Example.com', PASSWORD); await p.getByRole('button', { name: 'Log in', exact: true }).click();
-    await p.waitForURL('**/dashboard'); await heading(p, 'Welcome, snapking'); await shot(p, 'dashboard-placeholder');
+    await p.waitForURL('**/dashboard'); await heading(p, /^Good .*, snapking$/);
     await p.goto('/login'); await p.waitForURL('**/dashboard'); // already logged in
   },
   'five wrong passwords, then even the right one waits; others can still log in': async ({ open }) => {
