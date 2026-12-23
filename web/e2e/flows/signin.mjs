@@ -103,11 +103,11 @@ export default {
     await p.waitForURL('**' + next.replace('?', '\\?'));
   },
   'logging in never leads off this site': async ({ open, ok, base }) => {
-    for (const bad of ['https://evil.example', '//evil.example', '/\\evil.example', '/.//evil.example', '/\t/evil.example', 'javascript:alert(1)']) {
+    await Promise.all(['https://evil.example', '//evil.example', '/\\evil.example', '/.//evil.example', '/\t/evil.example', 'javascript:alert(1)'].map(async (bad) => {
       const p = await open(); await p.goto('/login?next=' + encodeURIComponent(bad));
       await fill(p, 'sideways@example.com', PASSWORD); await p.getByRole('button', { name: 'Log in', exact: true }).click();
       await p.waitForURL((u) => u.pathname !== '/login'); ok(p.url() === base + '/dashboard', `${bad} led to ${p.url()}`);
-    }
+    }));
   },
   'Google: new people go to setup, set-up people to where they were, and a failure says so': async ({ open, ok, base, sql }) => {
     const p = await open(), email = unique();
@@ -122,12 +122,12 @@ export default {
   'forgot password says the same for everyone, and only writes to people with an account': async ({ open, ok, shot, fits, mail, sql }) => {
     const said = [], ghost = unique(), google = unique();
     await sql`insert into auth.users (email, email_confirmed_at) values (${google}, now())`;
-    for (const email of ['fivestack@example.com', ghost, google]) {
+    await Promise.all(['fivestack@example.com', ghost, google].map(async (email) => {
       const p = await open(); await p.goto('/login'); await p.getByRole('link', { name: 'Forgot your password?' }).click(); await heading(p, 'Forgot your password?');
       await p.getByLabel('Email').fill(email); if (email === ghost) { await fits(p); await shot(p, 'forgot'); }
       await p.getByRole('button', { name: 'Send the link' }).click(); await heading(p, 'Check your email');
       said.push((await p.getByRole('main').innerText()).replace(email, '')); if (email === ghost) await shot(p, 'forgot-sent');
-    }
+    }));
     ok(said[0] === said[1] && said[1] === said[2], 'same words');
     await mail('fivestack@example.com', 'reset_password'); await mail(google, 'reset_password_google');
     const p = await open(); await p.goto('/forgot-password'); await p.getByLabel('Email').fill(ghost); await p.getByRole('button', { name: 'Send the link' }).click();

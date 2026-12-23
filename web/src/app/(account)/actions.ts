@@ -1,27 +1,20 @@
 'use server';
-import { redirect, unstable_rethrow } from 'next/navigation';
+import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { db } from '@/lib/db';
 import { allowed, forget, visitorIp } from '@/lib/limits';
 import { claimLink, dropLinks, emailLink, queueEmail, releaseLink, userByEmail } from '@/lib/links';
 import { safeNext, withNext } from '@/lib/next';
 import { passwordProblem, readEmail } from '@/lib/people';
+import { safely } from '@/lib/safely';
 import { auth } from '@/lib/services/auth';
 import { drop, endAllSessions, hash, keep, kept, newToken, startSession } from '@/lib/session';
 import { LIMITS } from '@/lib/time';
-import { nextStep } from '@/lib/viewer';
+import { TERMS_VERSION } from '@/lib/terms';
+import { nextStep, signedInId } from '@/lib/viewer';
 
 export type FormState = { error?: string; fields?: Record<string, string>; done?: boolean };
 const EMAIL = 'Enter your full email address, like name@example.com.';
-
-/** Turns a failure on our side into words on the form, so nothing typed is lost. */
-async function safely<T extends FormState>(work: () => Promise<T>): Promise<T | FormState> {
-  try { return await work(); } catch (e) {
-    unstable_rethrow(e);
-    console.error(e);
-    return { error: 'Something went wrong on our side. Try again in a moment.' };
-  }
-}
 
 export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   return safely(async () => {
@@ -142,5 +135,14 @@ export async function setNewPassword(_: FormState, form: FormData): Promise<Form
     await queueEmail(link.userId, 'password_changed');
     await forget(['loginHere', `${ip} ${user.email}`]);
     redirect('/reset-password?done=1');
+  });
+}
+
+export async function acceptTerms(_: FormState, form: FormData): Promise<FormState> {
+  return safely(async () => {
+    const id = await signedInId(), next = safeNext(form.get('next'));
+    if (!id) redirect(withNext('/login', next));
+    await db()`update accounts set terms_version = ${TERMS_VERSION}, terms_accepted_at = now() where id = ${id} and terms_version <> ${TERMS_VERSION}`;
+    redirect(await nextStep(id, next));
   });
 }

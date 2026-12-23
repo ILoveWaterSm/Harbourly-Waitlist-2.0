@@ -66,9 +66,14 @@ function toolkit(problems, contexts) {
     const [u] = await sql`insert into auth.users (email, encrypted_password, email_confirmed_at) values (${email}, crypt('harbour-test-1', gen_salt('bf', 6)), now()) returning id, email`;
     return u;
   };
+  /** Logs a page's browser in for real, with a session cookie. */
+  const logIn = async (page, email, next = '/dashboard') => {
+    await page.goto('/login?next=' + encodeURIComponent(next)); await page.getByLabel('Email').fill(email); await page.getByLabel('Password', { exact: true }).fill('harbour-test-1');
+    await page.getByRole('button', { name: 'Log in', exact: true }).click(); await page.waitForURL((u) => u.pathname !== '/login');
+  };
   /** The same build as the live site would run it, with no keys set. */
   const live = () => serve(+port + 1, { VERCEL_ENV: 'production' });
-  return { open, ok, shot, fits, sql, idOf, base, mail, newcomer, live };
+  return { open, ok, shot, fits, sql, idOf, base, mail, newcomer, logIn, live };
 }
 
 const wanted = process.argv.slice(2).filter((a) => a !== '--');
@@ -78,12 +83,13 @@ let failed = 0; const queue = [];
 for (const name of names) for (const [step, fn] of Object.entries((await import(`./flows/${name}.mjs`)).default)) queue.push([name, step, fn]);
 await Promise.all(Array.from({ length: Math.max(4, Math.min(8, cpus().length + 3)) }, async () => {
   for (let next; (next = queue.shift()); ) {
-    const [name, step, fn] = next, problems = [], contexts = []; let err;
+    const [name, step, fn] = next, began = Date.now(), problems = [], contexts = []; let err;
     try { await fn(toolkit(problems, contexts)); } catch (e) { err = e; }
     if (!err && problems.length) err = new Error([...new Set(problems)].join('\n'));
     if (err) { failed++; console.log(`FAIL  ${name}: ${step}\n      ${err.message.split('\n').slice(0, 8).join('\n      ')}`);
       await contexts.at(-1)?.pages()[0]?.screenshot({ path: `shots/FAIL-${name}-${step.replace(/\W+/g, '-').slice(0, 80)}.png` }).catch(() => {}); }
     await Promise.all(contexts.map((c) => c.close()));
+    if (process.env.TIMES) console.log(`${((Date.now() - began) / 1000).toFixed(1)}s  ${name}: ${step}`);
   }
 }));
 await browser.close(); await sql.end(); stop();

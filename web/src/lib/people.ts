@@ -26,6 +26,11 @@ export function readPhone(value: unknown, dialCode: string): string | null {
   const full = value.trim().startsWith('+') ? digits : dialCode.slice(1) + digits.replace(/^0/, '');
   return /^[1-9]\d{7,14}$/.test(full) ? '+' + full : null;
 }
+/** +65 9123 4567 */
+export function showPhone(phone: string, dialCodes: string[]) {
+  const dial = dialCodes.find((d) => phone.startsWith(d));
+  return dial ? `${dial} ${phone.slice(dial.length).replace(/(\d{4})(?=\d)/g, '$1 ')}` : phone;
+}
 
 export const USERNAME_HINT = '3 to 20 letters, numbers, dots or underscores. Shown on your reviews and to coaches you book.';
 const RESERVED = /^(harbourly|admin|administrator|support|help|staff|team|moderator|mod|official|system|root|security|payments)([._]?(harbourly|team|support|staff|official))?$/;

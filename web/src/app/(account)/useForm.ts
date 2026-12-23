@@ -1,10 +1,13 @@
 'use client';
-import { startTransition, useActionState, useEffect, useRef, type FormEvent } from 'react';
+import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { FormState } from './actions';
 
-/** Sends a form to a server action, keeps what was typed, and moves to the first problem. Works before the page's script has loaded too. */
+const PART_OF: Record<string, string> = { day: 'birthday', month: 'birthday', year: 'birthday' };
+
+/** Sends a form to a server action, keeps what was typed, and moves to the first problem. A problem goes once its field changes. Works before the page's script has loaded too. */
 export function useForm<S extends FormState>(action: (state: S | FormState, form: FormData) => Promise<S | FormState>) {
   const [state, send, busy] = useActionState<S | FormState, FormData>(action, {});
+  const [fixed, setFixed] = useState<{ of: unknown; names: string[] }>({ of: state, names: [] });
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => { ref.current?.querySelector<HTMLElement>('[aria-invalid="true"], [role="alert"]')?.focus(); }, [state]);
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
@@ -12,5 +15,10 @@ export function useForm<S extends FormState>(action: (state: S | FormState, form
     const form = new FormData(e.currentTarget);
     if (!busy) startTransition(() => send(form));
   };
-  return { state, busy, problems: state.fields ?? {}, form: { ref, action: send, onSubmit, noValidate: true } };
+  const onChange = (e: FormEvent<HTMLFormElement>) => {
+    const { name } = e.target as HTMLInputElement, field = PART_OF[name] ?? name;
+    if (state.fields?.[field]) setFixed((f) => ({ of: state, names: [...(f.of === state ? f.names : []), field] }));
+  };
+  const problems = Object.fromEntries(Object.entries(state.fields ?? {}).filter(([name]) => fixed.of !== state || !fixed.names.includes(name)));
+  return { state, busy, problems, form: { ref, action: send, onSubmit, onChange, noValidate: true } };
 }

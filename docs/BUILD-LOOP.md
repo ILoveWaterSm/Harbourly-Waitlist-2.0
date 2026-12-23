@@ -61,8 +61,8 @@ Stage 2, find a coach
 
 Stage 3, accounts
 - [x] Sign up, verify email, log in, log out, Google, forgot and reset password
-- [ ] Finish setting up: age, country, phone code, username, terms
-- [ ] After-login order (setup, terms, back to the booking, dashboard), updated terms, sign in to continue, session expired
+- [x] Finish setting up: age, country, phone code, username, terms
+- [x] After-login order (setup, terms, back to the booking, dashboard), updated terms, sign in to continue, session expired
 
 Stage 4, book and pay
 - [ ] Pick a slot and hold it
@@ -119,11 +119,39 @@ Stage 10, debut
 - "Edit profile" links to `/coach/profile`, which Stage 9 builds.
 - Showcase test images are in `web/public/test`. Uploaded images will need `NEXT_PUBLIC_IMAGES_URL` set (Stage 8).
 
+Accounts (Stage 3). What later stages need:
+
+- **Guard:** every page and server action that needs an account starts with `const viewer = await requireViewer('/this/page')` from `lib/viewer.ts`. It handles login, setup, suspended and terms, and comes back to that page. `getViewer()` is only for public pages: it doesn't stop someone who still owes us the terms.
+- **Click-throughs:** `open('snapking')` skips the login page (a `test-login` cookie, dead on the live site). `logIn(page, email)` does it for real; every seed account's password is `harbour-test-1`. `live()` runs the same build as the live site would.
+- **Emails now in the outbox:** `verify_email`, `reset_password`, `reset_password_google`, `already_registered`, `password_changed`. `data.path` is a page on this site; Stage 5 adds `APP_URL` in front. Clear `data` once a link has been sent, since it holds the link. `emails.account_id` now points at the sign-in (same id), as two of these go out before the account exists, so read the address from `auth.users`.
+- New Terms of Service: change `TERMS_VERSION` in `lib/terms.ts`, and send the "Terms updated" email (Stage 5).
+- `/dashboard` and `/coach/apply` are placeholders for Stages 5 and 8. The booking step is `/coaches/<username>/book`; the login page names the coach when it sees that address.
+
+Choices made:
+
+- Supabase only answers "is this password right" and "who is this Google account". Sessions are our own rows, so signing out or changing a password ends them at once. They last 30 days without a visit.
+- Verify and reset links are ours too (24 hours and 1 hour, once each, newest only). The emailed link opens a page with a button, so mail scanners can't use it up. A verify link logs in only the browser that signed up; elsewhere it asks for the password.
+- Signing up with an email that already has an account looks the same as any sign-up, and the email itself says so. This replaces the "email already used" error in BUILD-ORDER.md, which would undo the care taken in forgot password.
+- Passwords: 10 to 72 characters, and not an obvious one. No strength meter.
+- "Another country" in the list leads to "Harbourly isn't available in your country yet."
+- Under 18: nothing is saved, and they can correct a mistyped date.
+- Phone numbers from outside the ten countries are accepted (DECISIONS.md says look closer, don't block); Twilio's country settings are the real limit. One number can be used on more than one account, as no rule says otherwise.
+- After setup, someone who came from a booking goes back to it, even if they chose coach.
+- Time zone and currency start from the country. Stage 9's settings change them.
+- A suspended account can only see a page saying so, with the support address.
+- Limits on tries are in `lib/limits.ts`.
+
 ## Waiting on the owner
+
+- **Sign-in, before the app can go live.** The real versions of sign-in and phone codes are written from the current documentation and tested only against a pretend provider. They are **untested against Supabase and Twilio** until these are done:
+  1. Supabase: the paused project turned back on (below), with the migrations run. In Authentication: Email provider on, "Confirm email" on, minimum password length 10, leaked password check on if the plan has it, IP address forwarding on under Rate Limits. Then `SUPABASE_URL` and a secret key (`sb_secret_...`, not the old service_role key) as `SUPABASE_SECRET_KEY` in Vercel.
+  2. Google: an OAuth client in Google Cloud, with Supabase's callback address, and its ID and secret in Supabase's Google provider. Add `https://app.harbourly.gg/auth/callback` to Supabase's redirect addresses.
+  3. Twilio: a Verify service (6 digits, SMS), an API key, the ten countries allowed under Verify geo permissions and Fraud Guard on. Then `TWILIO_VERIFY_SERVICE_SID`, `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET` in Vercel.
+  4. `APP_URL=https://app.harbourly.gg` in Vercel. Never set `TEST_LOGIN` on the live site.
 
 - Preview link: a Vercel project with root folder `web`.
 - Database: permission to turn the paused Singapore Supabase project ("harbourly") back on. Don't restore it, or touch any Supabase project, without a yes.
-- Stripe and Xendit applications; Google sign-in, Twilio and LiveKit accounts, at their stages.
+- Stripe and Xendit applications; a LiveKit account at its stage.
 
 ## Stuck
 

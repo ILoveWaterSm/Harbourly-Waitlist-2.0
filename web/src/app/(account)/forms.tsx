@@ -5,7 +5,7 @@ import { PasswordField, TextField } from '@/components/Field';
 import { Notice } from '@/components/Notice';
 import { PASSWORD_HINT } from '@/lib/people';
 import { withNext } from '@/lib/next';
-import { askForReset, logIn, setNewPassword, signUp, verifyEmail } from './actions';
+import { acceptTerms, askForReset, logIn, setNewPassword, signUp, verifyEmail } from './actions';
 import s from './account.module.css';
 import { useForm } from './useForm';
 
@@ -87,6 +87,17 @@ export function ResetForm({ token }: { token: string }) {
       {state.error && <Notice warn>{state.error}</Notice>}
       <PasswordField label="New password" name="password" autoComplete="new-password" hint={PASSWORD_HINT} error={problems.password} />
       <Button type="submit" block busy={busy}>{busy ? 'Saving…' : 'Set new password'}</Button>
+    </form>
+  );
+}
+
+export function TermsForm({ next }: { next: string | null }) {
+  const { state, busy, form } = useForm(acceptTerms);
+  return (
+    <form {...form} className={s.form}>
+      <Next next={next} />
+      {state.error && <Notice warn>{state.error}</Notice>}
+      <Button type="submit" block busy={busy}>{busy ? 'Saving…' : 'Accept and continue'}</Button>
     </form>
   );
 }

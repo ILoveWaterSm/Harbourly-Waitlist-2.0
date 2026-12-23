@@ -1,0 +1,7 @@
+.cells { display: flex; gap: var(--space-2); }
+.cell {
+  flex: 1 1 0; min-width: 0; max-width: 48px; height: 56px; padding: 0; border: 1px solid var(--line-strong); border-radius: var(--radius-md);
+  background: #0a1526; color: var(--ink); font: 500 22px/1 var(--font-mono); text-align: center; outline: none; transition: border-color .15s, box-shadow .15s;
+}
+.cell:focus { border-color: var(--green); box-shadow: var(--shadow-focus); }
+.cell[aria-invalid] { border-color: var(--amber); }

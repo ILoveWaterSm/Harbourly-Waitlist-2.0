@@ -10,3 +10,5 @@
 .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .resend { display: grid; gap: var(--space-1); min-height: 48px; color: var(--muted); font-size: 14.5px; }
 @media (max-width: 640px) { .page { margin-top: 0; } .card { padding: 0; } }
+.form[hidden] { display: none; }
+.card a:not([class]) { color: var(--green); text-decoration: underline var(--green-line); text-underline-offset: 4px; }
