@@ -1,0 +1,59 @@
+.lead { max-width: 62ch; margin-top: var(--space-3); color: var(--muted); font: var(--text-body); }
+.filters { display: grid; grid-template-columns: minmax(0, 280px) repeat(2, minmax(0, 220px)) auto; justify-content: start; align-items: end; gap: var(--space-4); margin-top: var(--space-8); }
+.clear { padding: 0 0 13px var(--space-2); white-space: nowrap; }
+.meta { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-6); margin: var(--space-8) 0 var(--space-4); color: var(--muted); }
+.count { color: var(--ink); font: 700 16px/1.4 var(--font-body); letter-spacing: 0; }
+.count span { color: var(--muted); font-weight: 400; }
+.blank { border-top: 1px solid var(--line); }
+.more { margin-top: var(--space-6); }
+
+/* One coach per row: who they are, proof they can coach your game, price and when you can start. */
+.row {
+  position: relative; display: grid; grid-template: "avatar who proof decision" auto "avatar bio proof decision" auto / 64px minmax(0, 1fr) 212px 214px;
+  gap: 6px var(--space-6); padding: var(--space-5) var(--space-6); transition: background-color .15s;
+}
+.row + .row { border-top: 1px solid var(--line); }
+.avatar { grid-area: avatar; }
+.who { grid-area: who; display: grid; gap: 4px; align-content: start; }
+.name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) 10px; font: 700 17px/1.35 var(--font-display); }
+.name a { text-decoration: none; overflow-wrap: anywhere; }
+.name a::after { content: ""; position: absolute; inset: 0; } /* the whole row is the link */
+.name a:focus-visible { outline: none; }
+.name a:focus-visible::after { outline: 2px solid var(--ink); outline-offset: -4px; border-radius: var(--radius-lg); }
+.place { display: flex; align-items: center; gap: var(--space-2); color: var(--ink-sub); }
+.muted { color: var(--muted); }
+.bio { grid-area: bio; max-height: 1.55em; overflow: hidden; color: var(--ink-soft); line-height: 1.55; transition: max-height .25s; }
+.bio > span { display: block; }
+.cut { mask-image: linear-gradient(90deg, #000 72%, transparent); }
+.proof { grid-area: proof; display: grid; gap: 4px; align-content: start; }
+.rank { font-weight: 600; font-size: 15px; }
+.decision { grid-area: decision; display: grid; gap: var(--space-2); align-content: start; justify-items: end; text-align: right; }
+.next span { display: block; }
+
+.row:has(a:focus-visible) .bio { max-height: 18em; mask-image: none; }
+@media (hover: hover) {
+  .row:has(a):hover { background: #13233c59; }
+  .row:has(a):hover .bio { max-height: 18em; mask-image: none; transition-delay: .15s; }
+}
+@media (max-width: 1240px) { .row { grid-template-columns: 56px minmax(0, 1fr) 186px 190px; column-gap: var(--space-4); } }
+@media (max-width: 900px) {
+  .row { grid-template: "avatar who" auto "bio bio" auto "proof decision" auto / 64px minmax(0, 1fr); gap: var(--space-3) var(--space-4); }
+  .proof, .decision { grid-column: 1 / -1; }
+  .proof { grid-row: 3; padding-right: 46%; }
+  .decision { grid-row: 3; justify-self: end; }
+}
+@media (max-width: 640px) {
+  .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: var(--space-6); }
+  .filters > :first-child { grid-column: 1 / -1; }
+  .clear { grid-column: 1 / -1; padding: 0; }
+  .meta { margin-top: var(--space-6); }
+  .wide { display: none; }
+  .row { padding: var(--space-5) var(--space-4); }
+  .bio { max-height: 3.1em; }
+  .cut { mask-image: linear-gradient(#000 0 0), linear-gradient(90deg, #000 60%, transparent); mask-size: 100% 50%; mask-position: top, bottom; mask-repeat: no-repeat; }
+  /* What they coach and their rating, then what it costs and when, each on one line */
+  .proof { grid-row: auto; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-3); padding: 0; }
+  .proof > :first-child { grid-column: 1 / -1; }
+  .decision { grid-row: auto; justify-self: stretch; grid-template-columns: auto minmax(0, 1fr); align-items: end; justify-items: start; column-gap: var(--space-3); text-align: left; }
+  .next { justify-self: end; text-align: right; font-size: 14px; line-height: 1.4; }
+}

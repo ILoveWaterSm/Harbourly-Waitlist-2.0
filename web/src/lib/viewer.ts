@@ -1,5 +1,5 @@
 import 'server-only';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { cache } from 'react';
 import { readAs } from './db';
 
@@ -19,8 +19,32 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   return row ?? null;
 });
 
+/**
+ * The currency and time zone to show. Signed in: from the account. Signed out: a guess from where the
+ * request came from (Vercel's headers), or Singapore.
+ */
+export const getLocale = cache(async (): Promise<{ currency: string; zone: string }> => {
+  const viewer = await getViewer();
+  if (viewer) return viewer;
+  const h = await headers(), country = h.get('x-vercel-ip-country') ?? 'SG', zone = h.get('x-vercel-ip-timezone');
+  const [row] = await readAs(null, (tx) => tx<{ currency: string; zone: string }[]>`select currency, time_zone as zone from countries where code = ${country}`);
+  const home = row ?? { currency: 'SGD', zone: 'Asia/Singapore' };
+  try { if (zone) { new Intl.DateTimeFormat('en', { timeZone: zone }); return { ...home, zone }; } } catch { /* not a zone we know */ }
+  return home;
+});
+
+const testing = () => process.env.TEST_LOGIN === '1' && process.env.VERCEL_ENV !== 'production';
+
+/** Lets the click-throughs see loading and error states: a cookie makes the next read slow, or fail. Does nothing on the live site. */
+export async function rehearse() {
+  if (!testing()) return;
+  const state = (await cookies()).get('test-state')?.value;
+  if (state === 'slow') await new Promise((r) => setTimeout(r, 1200));
+  if (state === 'down') throw new Error('Pretend the database is down');
+}
+
 // Stage 3 puts real sign-in here. Until then only the test switch works, and only where TEST_LOGIN is set.
 async function signedInId() {
   const id = (await cookies()).get('test-login')?.value;
-  return process.env.TEST_LOGIN === '1' && process.env.VERCEL_ENV !== 'production' && id && /^[0-9a-f-]{36}$/.test(id) ? id : null;
+  return testing() && id && /^[0-9a-f-]{36}$/.test(id) ? id : null;
 }

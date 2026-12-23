@@ -45,7 +45,7 @@ Stage 1, foundation
 - [ ] Its own preview link (needs the owner: Vercel project with root folder `web`, and a database)
 
 Stage 2, find a coach
-- [ ] Browse coaches: filters, sorting, converted prices, next free time, load more, empty and error
+- [x] Browse coaches: filters, sorting, converted prices, next free time, load more, empty and error
 - [ ] Coach profile: about, showcase, games, availability, reviews, own profile, not found
 - [ ] **Stop: the owner reviews the look**
 
@@ -100,6 +100,10 @@ Stage 10, debut
 - Exchange rates are fixed rows in `currencies` for now; a source is still to be chosen.
 - Cambodia, Laos and Myanmar gamers see prices in US dollars.
 - A no-show report can also come from a booking that is already in session, because the gamer waiting counts as someone joining.
+- Max price choices are S$30, 40, 50 and 60, turned into round numbers in the viewer's currency.
+- Visitors see the currency and time zone of the country they visit from; Singapore when that isn't known or supported.
+- Browse filters and sorts in the server's memory, which is fine for hundreds of coaches. Move it into the database if the list grows past that.
+- The `test-state` cookie (`slow` or `down`) shows loading and error states in tests. It works only where `TEST_LOGIN` does.
 
 ## Stuck
 

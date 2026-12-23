@@ -58,3 +58,16 @@ export function convert(minor: number, from: Currency, to: Currency) {
 
 // "RM 150" takes a space; signs such as S$ and ₱ don't.
 const join = (c: Currency, n: string) => (/[A-Za-z]$/.test(c.symbol) ? `${c.symbol} ${n}` : c.symbol + n);
+
+/** A price as a number in the viewer's currency, exactly as compared by filters. */
+export const amountIn = (minor: number, from: Currency, to: Currency) =>
+  from.code === to.code ? minor / 10 ** from.minorDigits : convert(minor, from, to);
+
+/** "Max price" choices: S$30 to S$60, at round numbers in other currencies. */
+export function priceSteps(c: Currency) {
+  return [30, 40, 50, 60].map((sgd) => {
+    const n = sgd * c.perSgd, step = n < 100 ? 5 : 10 ** (Math.floor(Math.log10(n)) - 1);
+    return Math.round(n / step) * step;
+  });
+}
+export const formatWhole = (units: number, c: Currency) => join(c, units.toLocaleString('en-SG'));

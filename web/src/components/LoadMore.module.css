@@ -1,0 +1,3 @@
+.more { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); }
+.count { color: var(--muted); }
+@media (max-width: 640px) { .more { display: grid; justify-items: center; } .more button { justify-self: stretch; } }

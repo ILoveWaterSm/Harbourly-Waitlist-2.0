@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { charge, formatExact, formatPrice, payout, settle, type Currency } from './money';
+import { browseHref, findCoaches, readFilters, type Listed } from './browse';
+import { amountIn, charge, formatExact, formatPrice, payout, priceSteps, settle, type Currency } from './money';
 import { canBook, canJoin, canReschedule, cancelResult, formatLeft, formatWhen, freeTimes, HOUR, MINUTE, replyBy, zoneDifference } from './time';
 
 const SGD: Currency = { code: 'SGD', symbol: 'S$', minorDigits: 2, displayStep: 1, perSgd: 1 };
@@ -88,5 +89,41 @@ describe('free times', () => {
   it('uses the coach’s weekday, not the UTC one', () => {
     const [first] = freeTimes([{ weekday: 2, hour: 1 }], 'Asia/Manila', [], now);
     expect(first).toEqual(new Date('2026-10-05T17:00:00Z')); // Tuesday 01:00 in Manila is still Monday in UTC
+  });
+});
+
+describe('browse', () => {
+  const games = [{ id: 'valorant', name: 'Valorant' }, { id: 'riftbound', name: 'Riftbound' }];
+  const all = new Map([SGD, PHP, MYR, IDR].map((c) => [c.code, c]));
+  const coach = (username: string, currency: string, rating: number | null, reviews: number, prices: Record<string, number>): Listed =>
+    ({ username, currency, rating, reviews, games: Object.entries(prices).map(([gameId, price]) => ({ gameId, game: gameId, rank: 'x', price })) });
+  const cast = [coach('a', 'SGD', 4.5, 11, { valorant: 4000, riftbound: 3800 }), coach('b', 'PHP', 4.9, 5, { valorant: 185000 }), coach('c', 'MYR', null, 0, { riftbound: 11000 })];
+  const find = (q: Record<string, string>) => findCoaches(cast, readFilters(q, games, SGD), all, SGD);
+  const names = (q: Record<string, string>) => find(q).matches.map((m) => m.coach.username).join('');
+  it('sorts by converted price, rating, then reviews, with unrated coaches last', () => {
+    expect(names({})).toBe('cab');
+    expect(names({ sort: 'rating' })).toBe('bac');
+    expect(names({ sort: 'reviews' })).toBe('abc');
+  });
+  it('uses the chosen game’s price, or the cheapest', () => {
+    expect(find({}).matches[1]).toMatchObject({ listing: { gameId: 'riftbound' }, others: 1 });
+    expect(find({ game: 'valorant' }).matches[0]).toMatchObject({ listing: { price: 4000 } });
+  });
+  it('limits by the price people see, and remembers the lowest', () => {
+    expect(names({ max: '40' })).toBe('ca');
+    expect(names({ game: 'valorant', max: '30' })).toBe('');
+    expect(find({ game: 'valorant', max: '30' }).lowest?.listing.price).toBe(4000);
+    expect(amountIn(3040, SGD, SGD)).toBe(30.4);
+  });
+  it('offers round price limits in every currency', () => {
+    expect(priceSteps(SGD)).toEqual([30, 40, 50, 60]);
+    expect(priceSteps(MYR)).toEqual([100, 140, 170, 210]);
+    expect(priceSteps(PHP)).toEqual([1300, 1700, 2100, 2600]);
+    expect(priceSteps(IDR)).toEqual([380000, 500000, 630000, 750000]);
+  });
+  it('ignores nonsense in the address and writes short ones', () => {
+    expect(readFilters({ game: 'chess', max: '41', sort: 'toString', show: '-3' }, games, SGD)).toEqual({ game: undefined, max: undefined, sort: 'price', show: 12 });
+    expect(readFilters({ show: '13' }, games, SGD).show).toBe(24);
+    expect(browseHref({ game: 'valorant', max: 50, sort: 'price', show: 12 })).toBe('/coaches?game=valorant&max=50');
   });
 });

@@ -94,6 +94,11 @@ export function formatDay(d: Date, zone: string) {
   const p = parts(d, zone);
   return `${p.weekday} ${p.day} ${MONTHS[p.month - 1]}`;
 }
+/** Oct 2026 */
+export function formatMonth(d: Date, zone: string) {
+  const p = parts(d, zone);
+  return `${MONTHS[p.month - 1]} ${p.year}`;
+}
 /** 20:00 */
 export function formatClock(d: Date, zone: string) {
   const p = parts(d, zone);
@@ -113,16 +118,17 @@ export function formatLeft(ms: number) {
 
 // Free times ---------------------------------------------------------------
 
+export const BOOKING_WEEKS = LIMITS.latestBooking / (7 * DAY);
 export type WeeklyHour = { weekday: number; hour: number };
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-/** Every hour a coach can still be booked for, soonest first. Weekly hours are in the coach's zone. */
-export function freeTimes(weekly: WeeklyHour[], coachZone: string, taken: Iterable<Date>, now = new Date()): Date[] {
+/** The hours a coach can still be booked for, soonest first, up to `most`. Weekly hours are in the coach's zone. */
+export function freeTimes(weekly: WeeklyHour[], coachZone: string, taken: Iterable<Date>, now = new Date(), most = Infinity): Date[] {
   const open = new Set(weekly.map((w) => w.weekday * 24 + w.hour));
   const gone = new Set([...taken].map((d) => d.getTime()));
   const last = now.getTime() + LIMITS.latestBooking;
   const out: Date[] = [];
-  for (let t = Math.ceil((now.getTime() + LIMITS.earliestBooking) / HOUR) * HOUR; t <= last; t += HOUR) {
+  for (let t = Math.ceil((now.getTime() + LIMITS.earliestBooking) / HOUR) * HOUR; t <= last && out.length < most; t += HOUR) {
     if (gone.has(t)) continue;
     const d = new Date(t), p = parts(d, coachZone);
     if (open.has(WEEKDAYS.indexOf(p.weekday) * 24 + p.hour)) out.push(d);
