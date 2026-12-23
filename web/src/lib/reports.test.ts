@@ -28,7 +28,7 @@ const expire = (id: string) => sql()`update disputes set respond_by = now(), aut
 const photo = () => sharp({ create: { width: 60, height: 40, channels: 3, background: '#2d6' } }).jpeg().withExif({ IFD0: { Make: 'Harbour Phone' }, IFD3: { GPSLatitude: '1/1 17/1 0/1' } }).toBuffer();
 /** A file as the browser sends it. */
 async function sent(who: string, body: Buffer, name = 'shot.jpg', type = 'image/jpeg') {
-  const made = await startUpload(who, name, type, body.length) as { id: string }; await standInFiles().write(`raw/${made.id}`, body, type);
+  const made = await startUpload(who, { kind: 'evidence', name, type, bytes: body.length }) as { id: string }; await standInFiles().write(`raw/${made.id}`, body, type);
   return made.id;
 }
 const ready = async (who = snapking) => { const id = await sent(who, await photo()); expect(await finishUpload(who, id)).toBeNull(); return id; };

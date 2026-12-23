@@ -1,0 +1,58 @@
+.back { margin-bottom: var(--space-4); }
+.lead { max-width: 66ch; margin-top: var(--space-2); color: var(--muted); font-size: 16px; line-height: 1.6; }
+.title { font: var(--text-h3); }
+.text { max-width: 68ch; color: var(--ink-sub); font-size: 15.5px; line-height: 1.6; }
+.text b { color: var(--ink); font-weight: 600; }
+.gap { max-width: 760px; margin-top: var(--space-6); }
+.after { margin-top: var(--space-8); }
+.buttons { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); }
+.two { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-6); align-items: start; margin-top: var(--space-8); }
+.steps { display: grid; gap: var(--space-4); margin-top: var(--space-4); padding-left: 22px; list-style: decimal; color: var(--ink-sub); font-size: 15.5px; line-height: 1.6; }
+.steps li::marker { color: var(--muted); }
+.steps b { color: var(--ink); font-weight: 600; }
+.needs { margin-top: var(--space-2); color: var(--muted); font-size: 15px; line-height: 1.55; }
+.needs li { padding: var(--space-3) 0; }
+.needs li + li { border-top: 1px solid var(--line); }
+.needs b { display: block; color: var(--ink); font-weight: 600; font-size: 15.5px; }
+
+.form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-10); max-width: 760px; margin-top: var(--space-8); }
+.part { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+.part > .title + .text { margin-top: calc(var(--space-3) * -1); }
+.game { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); padding: var(--space-6); }
+.game + .game { border-top: 1px solid var(--line); }
+.gameHead { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); }
+.gameHead button { min-height: 32px; }
+.picks { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.proofs li { display: flex; align-items: center; gap: var(--space-3); min-height: 60px; padding: var(--space-2) 0; border-top: 1px solid var(--line); color: var(--muted); }
+.proofs li:first-child { border-top: 0; }
+.proofs img, .proofs i { display: grid; place-items: center; width: 64px; height: 44px; border-radius: 6px; background: var(--bg-deep); object-fit: cover; }
+.proofs span { flex: 1; min-width: 0; color: var(--ink); font-size: 15px; overflow-wrap: anywhere; }
+.proofs small { margin-left: var(--space-3); color: var(--muted); font-size: 14px; }
+.proofs button { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -12px; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.proofs button:hover { color: var(--ink); }
+.problems { display: grid; gap: var(--space-1); }
+.problems:empty { display: none; }
+.wrong, .flagged { display: flex; gap: var(--space-2); color: var(--amber); font-weight: 500; font-size: 14px; line-height: 1.45; }
+.wrong svg, .flagged svg { margin-top: 2px; }
+.end { display: grid; gap: var(--space-3); }
+.saved { color: var(--muted); font-size: 14.5px; }
+
+.sent div { display: grid; grid-template-columns: minmax(0, 200px) minmax(0, 1fr); gap: var(--space-1) var(--space-6); padding: var(--space-4) 0; border-top: 1px solid var(--line); font-size: 15.5px; line-height: 1.5; }
+.sent div:first-child { padding-top: 0; border-top: 0; }
+.sent div:last-child { padding-bottom: 0; }
+.sent dt { color: var(--muted); }
+.sent dd { font-weight: 500; overflow-wrap: anywhere; }
+.sent small { display: block; color: var(--muted); font-weight: 400; font-size: 14px; }
+.sent .long { font-weight: 400; color: var(--ink-soft); white-space: pre-line; }
+.none { color: var(--muted); font-weight: 400; }
+
+.state { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); max-width: 760px; margin-top: var(--space-8); }
+.state .text > * + * { margin-top: var(--space-3); }
+.now { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); justify-items: start; }
+
+@media (max-width: 860px) { .two { grid-template-columns: minmax(0, 1fr); margin-top: var(--space-6); } }
+@media (max-width: 640px) {
+  .form, .state { margin-top: var(--space-6); }
+  .game { padding: var(--space-5); }
+  .sent div { grid-template-columns: minmax(0, 1fr); }
+}

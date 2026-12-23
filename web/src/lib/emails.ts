@@ -1,3 +1,4 @@
+import { REJECTIONS, type Rejection } from './application';
 import { formatExact, payout, type Currency } from './money';
 import { reasonName, type About, type Reason } from './reasons';
 import { formatClock, formatDay, formatSession, formatTime, inWords, joinOpensAt, LIMITS, zoneName } from './time';
@@ -26,6 +27,11 @@ export function compose({ kind, data, zone, now, b, request, report, returned }:
     case 'already_registered': return { subject: 'You already have an account', lines: ['Someone tried to sign up with this email, but it already has a Harbourly account. If that was you, log in instead. If you’ve forgotten your password, you can reset it from the login page.', 'If it wasn’t you, you can ignore this email.'], button: 'Log in', path };
     case 'password_changed': return { subject: 'Your password was changed', lines: ['Your Harbourly password was just changed, and you’ve been logged out everywhere.', `If that wasn’t you, reset your password now and write to ${SUPPORT_EMAIL}.`], button: 'Reset password', path: '/forgot-password' };
     case 'terms_updated': return { subject: 'Our terms have changed', lines: ['We’ve updated Harbourly’s Terms of Service. We’ll ask you to read and accept them the next time you use your account.'], button: 'Read and accept', path: '/terms/accept' };
+    // Becoming a coach. What the team decided is kept with the email, so it still reads right if things have moved on since.
+    case 'application_sent': return { subject: 'We’ve got your coach application', lines: ['The team checks every application by hand, and compares your ranks with your screenshots. We’ll email you the answer. You don’t need to do anything until then.'], button: 'View your application', path };
+    case 'application_approved': return { subject: 'You’re approved to coach on Harbourly', lines: ['Your ranks check out. Before gamers can book you, set up your payouts and finish your profile. Your Coach dashboard shows what’s left.'], button: 'Finish setting up', path };
+    case 'application_rejected': return { subject: 'Your coach application needs a change', lines: [REJECTIONS[data.reason as Rejection] ?? '', ...(data.note ? [`From the team: “${data.note}”`] : []), data.until ? `You can send it again from ${formatDay(new Date(data.until), zone)}. Everything you entered is still there, and you can change it before then.` : 'You can change it and send it again now. Everything you entered is still there.'].filter(Boolean), button: 'Change your application', path };
+    case 'application_closed': return { subject: 'Your coach application was closed', lines: ['The team has looked at your application, and you can’t coach on Harbourly. You can’t apply again. You can still book sessions as a gamer.', `If you think this is a mistake, write to ${SUPPORT_EMAIL}.`] };
   }
   if (!b) return null;
   const coach = data.as === 'coach', name = coach ? b.gamer : b.coach, when = formatSession(b.startsAt, zone), start = formatTime(b.startsAt, zone);

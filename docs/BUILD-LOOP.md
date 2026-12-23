@@ -89,7 +89,7 @@ Stage 7, after the session
 - [x] **Stop: the owner walks the whole path** (go-ahead for Stage 8 given 23 Dec 2026)
 
 Stage 8, become a coach
-- [ ] Application, draft, submit, reject, resubmit, wait, not eligible
+- [x] Application, draft, submit, reject, resubmit, wait, not eligible
 - [ ] Payout setup, image check, profile setup, going live
 - [ ] Coach dashboard before going live; independent review
 

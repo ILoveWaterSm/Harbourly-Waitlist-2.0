@@ -1,6 +1,26 @@
-# For the team: reports and stuck money
+# For the team: applications, reports and stuck money
 
 Run these in Supabase, in the `harbourly-web` project's SQL Editor. Each one does the whole job in one go: it moves the booking, sends the money and writes the emails. **Never change a booking, report or transfer by editing its row.** Every function answers with what it did, or says why it won't.
+
+## Coach applications
+
+```sql
+select * from team.applications;                              -- waiting for an answer, the longest first
+select * from team.rank_proof where coach = 'USERNAME';       -- the screenshots; open them in Storage, bucket "evidence", at this path
+```
+
+Compare each rank with its screenshot: the username and the rank should be in the same picture. `look_closer` means the phone number isn't from a country we serve. That is a reason to check, not to refuse. Then one of:
+
+```sql
+select team.approve_coach('USERNAME');                                                          -- approves every game in it
+select team.reject_coach ('USERNAME', 'rank_not_shown', 'The Valorant picture shows Diamond.'); -- they can change it and send it again
+select team.not_eligible ('USERNAME');                                                          -- closed for good; they can never apply again
+```
+
+- The reasons are `rank_not_shown`, `proof_unclear`, `rank_too_low`, `link`, `story` and `other`. The note is optional, except with `other`, and **they read it**.
+- They have to change the part you pointed at before they can send it again. From the third rejection on, they also wait 14 days.
+- Once approved they finish setting up and go live by themselves. You don't need to do anything.
+- Nobody is told of a new application yet, so look every day.
 
 ## Reports
 

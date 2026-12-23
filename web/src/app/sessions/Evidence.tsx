@@ -2,12 +2,12 @@
 import { useId, useRef, useState } from 'react';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
+import { upload } from '@/components/upload';
 import { FILE_TYPES, fileProblem, megabytes, MOST_FILES } from '@/lib/evidence';
 import f from '@/components/Field.module.css';
 import s from './sessions.module.css';
 
 type Added = { key: string; name: string; bytes: number; id?: string };
-const BROKEN = (name: string) => `We couldn’t add ${name}. Check your connection, then add it again.`;
 
 /** Up to five pictures or PDFs. Each is sent as soon as it's chosen; the form carries only their ids. `waiting` says whether one is still on its way. */
 export function Evidence({ hint, waiting }: { hint?: string; waiting: (yes: boolean) => void }) {
@@ -15,16 +15,10 @@ export function Evidence({ hint, waiting }: { hint?: string; waiting: (yes: bool
   const send = async (file: globalThis.File): Promise<string | null> => {
     const key = crypto.randomUUID(), drop = () => setAdded((all) => all.filter((a) => a.key !== key));
     setAdded((all) => [...all, { key, name: file.name, bytes: file.size }]);
-    try {
-      const post = async (url: string, body: object) => { const r = await fetch(url, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }); return await r.json() as { id?: string; url?: string; problem?: string | null }; };
-      const place = await post('/api/uploads', { name: file.name, type: file.type, bytes: file.size });
-      if (place.problem) { drop(); return place.problem; }
-      if (!place.url || !(await fetch(place.url, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } })).ok) { drop(); return BROKEN(file.name); }
-      const checked = await post(`/api/uploads/${place.id}`, {});
-      if (checked.problem !== null) { drop(); return checked.problem ?? BROKEN(file.name); }
-      setAdded((all) => all.map((a) => (a.key === key ? { ...a, id: place.id } : a)));
-      return null;
-    } catch { drop(); return BROKEN(file.name); }
+    const sent = await upload(file, 'evidence');
+    if ('problem' in sent) { drop(); return sent.problem; }
+    setAdded((all) => all.map((a) => (a.key === key ? { ...a, id: sent.id } : a)));
+    return null;
   };
   const choose = async (list: FileList) => {
     const files = [...list], bad = files.map((x) => fileProblem(x.name, x.type, x.size)).filter((x) => x !== null), good = files.filter((x) => !fileProblem(x.name, x.type, x.size)), room = MOST_FILES - added.length;

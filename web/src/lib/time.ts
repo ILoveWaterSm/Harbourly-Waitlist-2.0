@@ -22,6 +22,7 @@ export const LIMITS = {
   review: 30 * DAY,
   paymentProblem: 30 * DAY,
   resolvedStays: 7 * DAY,   // how long a settled problem stays on the dashboard
+  reapply: 14 * DAY,        // after a third rejection; team.reject_coach counts the same
   reminders: [DAY, HOUR],
   confirmReminder: DAY,
   session: 30 * DAY,        // without a visit
