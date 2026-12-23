@@ -34,6 +34,9 @@ export async function endSession() {
 /** Logs someone out everywhere, after their password changes. */
 export const endAllSessions = async (userId: string) => { await db()`delete from sessions where user_id = ${userId}`; };
 
+/** The same, except this browser. */
+export const endOtherSessions = async (userId: string) => { await db()`delete from sessions where user_id = ${userId} and token_hash <> ${hash((await cookies()).get(NAME)?.value ?? '')}`; };
+
 /** Who this browser is logged in as, or null. `ended` means it was logged in once and that session is over. */
 export const readSession = cache(async (): Promise<{ userId: string | null; ended: boolean }> => {
   const token = (await cookies()).get(NAME)?.value;

@@ -12,7 +12,7 @@ export type Viewer = {
   id: string; username: string; avatar: string | null; country: string; zone: string; currency: string;
   phoneVerified: boolean; coach: boolean;
   /** The page they must deal with before using their account, if any. */
-  stop: '/terms/accept' | '/suspended' | null;
+  stop: '/terms/accept' | '/suspended' | '/closing' | null;
 };
 
 /** Who is looking at a public page, or null when signed out or not set up yet. Anything that needs an account uses requireViewer. */
@@ -22,7 +22,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   const [row] = await readAs(id, (tx) => tx<Viewer[]>`
     select a.id, a.username, a.avatar_path as avatar, a.country, a.time_zone as zone, a.currency,
            a.phone_verified_at is not null as "phoneVerified", exists (select from coaches c where c.id = a.id) as coach,
-           case when a.suspended_at is not null then '/suspended' when a.terms_version <> ${TERMS_VERSION} then '/terms/accept' end as stop
+           case when a.suspended_at is not null then '/suspended' when a.deletion_requested_at is not null then '/closing' when a.terms_version <> ${TERMS_VERSION} then '/terms/accept' end as stop
     from accounts a where a.id = ${id}`);
   return row ?? null;
 });
@@ -30,14 +30,14 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
 /** The page someone logged in goes to: finish setting up, accept new terms, back to where they were, or the dashboard. */
 export async function nextStep(userId: string, next: string | null) {
   const [row] = await readAs(userId, (tx) => tx<{ stop: string | null }[]>`
-    select case when suspended_at is not null then '/suspended' when terms_version <> ${TERMS_VERSION} then '/terms/accept' end as stop
+    select case when suspended_at is not null then '/suspended' when deletion_requested_at is not null then '/closing' when terms_version <> ${TERMS_VERSION} then '/terms/accept' end as stop
     from accounts where id = ${userId}`);
   return row && !row.stop ? next ?? '/dashboard' : withNext(row?.stop ?? '/signup/details', next);
 }
 
 /**
  * The guard for every page and server action that needs an account: `const viewer = await requireViewer('/sessions')`.
- * Anyone not logged in, not set up, suspended, or behind on the terms is sent to that step, and comes back to `path` after.
+ * Anyone not logged in, not set up, suspended, waiting to be deleted, or behind on the terms is sent to that step, and comes back to `path` after.
  */
 export async function requireViewer(path: string): Promise<Viewer> {
   const id = await signedInId();

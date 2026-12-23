@@ -116,7 +116,7 @@ export async function askForReset(_: FormState, form: FormData): Promise<FormSta
 export async function setNewPassword(_: FormState, form: FormData): Promise<FormState> {
   return safely(async () => {
     const token = String(form.get('token')), password = form.get('password');
-    const [user] = await db()<{ email: string }[]>`select email from auth.users u join auth_links l on l.user_id = u.id where l.token_hash = ${hash(token)}`;
+    const [user] = await db()<{ email: string }[]>`select u.email from auth.users u join auth_links l on l.user_id = u.id where l.token_hash = ${hash(token)}`;
     const weak = passwordProblem(password, user?.email);
     if (weak) return { fields: { password: weak } };
     const link = await claimLink(token, 'reset');

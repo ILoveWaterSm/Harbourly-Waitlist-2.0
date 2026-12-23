@@ -1,4 +1,4 @@
-const OWN_STEPS = /^\/(login|logout|signup|auth|verify-email|forgot-password|reset-password|terms\/accept|suspended)(\/|\?|#|$)/;
+const OWN_STEPS = /^\/(login|logout|signup|auth|verify-email|forgot-password|reset-password|terms\/accept|suspended|closing)(\/|\?|#|$)/;
 
 /** A page on this site to go on to after logging in, or null. Anything else (other sites, odd addresses, the login pages) is dropped. */
 export function safeNext(value: unknown): string | null {

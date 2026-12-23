@@ -24,6 +24,8 @@ const RULES = {
   manage: [30, HOUR],               // cancelling and asking for new times
   review: [30, HOUR],
   report: [15, HOUR],               // reports and responses
+  account: [60, HOUR],
+  username: [3, 30 * DAY],          // so nobody hops between names
   draft: [600, HOUR],               // an application saves itself while it's typed
   payout: [30, HOUR],               // trips to the payout provider
   profile: [120, HOUR],

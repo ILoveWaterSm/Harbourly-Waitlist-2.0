@@ -12,25 +12,28 @@ import s from './details.module.css';
 const HINT = 'We’ll text you a code to check it’s yours. It’s never shown to other people.';
 
 /** The number, the code and the result all sit in one place in the form. */
-export function PhoneField({ country, dialCode, dialCodes, proven, wait, problem }: { country: string; dialCode?: string; dialCodes: string[]; proven: string | null; wait: number; problem?: string }) {
+type Steps = { send: typeof sendCode; check: typeof checkCode };
+const SIGN_UP: Steps = { send: sendCode, check: checkCode };
+/** `steps` is for someone who already has an account and is changing their number. */
+export function PhoneField({ country, dialCode, dialCodes, proven, wait, problem, label = 'Phone number', steps = SIGN_UP }: { country: string; dialCode?: string; dialCodes: string[]; proven: string | null; wait: number; problem?: string; label?: string; steps?: Steps }) {
   const [stage, setStage] = useState<'number' | 'code' | 'done'>(proven ? 'done' : 'number');
   const [phone, setPhone] = useState(proven ?? ''), [typed, setTyped] = useState('');
   const [error, setError] = useState<string>(), [busy, start] = useTransition(), [tries, setTries] = useState(0);
   const shown = showPhone(phone, dialCodes);
 
   const send = async () => {
-    const r = await sendCode(country, typed);
+    const r = await steps.send(country, typed);
     if (r.phone) { setPhone(r.phone); setStage('code'); }
     return r.error;
   };
   const check = (code: string) => { if (!busy) start(async () => {
-    const r = await checkCode(code);
+    const r = await steps.check(code);
     setError(r.error); if (r.right) setStage('done'); else setTries((n) => n + 1);
   }); };
   const change = () => { setStage('number'); setError(undefined); };
 
   if (stage === 'done') return (
-    <FieldGroup label="Phone number" name="phone">
+    <FieldGroup label={label} name="phone">
       <p className={s.done} role="status"><Icon name="check" size={18} />{shown} is verified <TextButton quiet onClick={change}>Change</TextButton></p>
     </FieldGroup>
   );
@@ -47,7 +50,7 @@ export function PhoneField({ country, dialCode, dialCodes, proven, wait, problem
   );
   const submit = () => start(async () => { const e = await send(); setError(e); });
   return (
-    <Field label="Phone number" name="phone" hint={HINT} error={error ?? problem}>
+    <Field label={label} name="phone" hint={HINT} error={error ?? problem}>
       <div className={s.phone}>
         {dialCode && !typed.trim().startsWith('+') && <span className={s.dial}>{dialCode}</span>}
         <input id="phone" className={control} type="tel" autoComplete="tel" value={typed} onChange={(e) => setTyped(e.target.value)}

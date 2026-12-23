@@ -96,7 +96,7 @@ Stage 8, become a coach
 Stage 9, run a profile
 - [x] Coach dashboard when live; coach profile settings; rank update; add a game; preview
 - [x] New Coach label, reliability counts
-- [ ] Account settings, delete account
+- [x] Account settings, delete account
 - [ ] **Stop: the owner reviews the whole app**
 
 Stage 10, debut
@@ -258,7 +258,29 @@ Choices made:
 - The reminder to finish goes out once, 3 days after approval, and only if there is something the coach can do.
 - docs.stripe.com, docs.xendit.co and sightengine.com couldn't be opened from here. Those parts were written from Stripe's own package, search excerpts and general knowledge of the services.
 
+Running a profile and account settings (Stage 9). What Stage 10 needs:
+
+- **Where things are:** `lib/coach-dashboard.ts` and `app/coach/dashboard/Live.tsx`; `lib/listings.ts` (new games and ranks) and `app/coach/profile`, which reuses the forms of `app/coach/setup` with `live`; `lib/account.ts` and `app/account`. The label, flags and suspensions are database functions in migration 16.
+- **Alerts:** also on `team.listings`, `team.flags` and `team.deletions`. Nobody is told of any of them yet.
+- **Erasing an account isn't built.** Someone asks, is logged out and hidden, and shows in `team.deletions`. Bookings and payments hang on the account's row, so it has to be emptied, not deleted, and the "it's done" email the page promises has to be written with it. It waits for the owner's answer below.
+- **An email to an address that isn't the account's own** sets `emails.recipient`, which is wiped once sent.
+
+Choices made:
+
+- Gamers see the old rank until the team approves the new one, and a new game not at all until then. Proof counts for one question only, so each new rank needs new screenshots.
+- Sessions already booked keep their price and time when a coach changes prices or hours. A live coach always keeps at least one hour and one price.
+- The New coach label drops after 5 sessions paid in full since the last reset, and never comes back. A split counts neither way. The coach sees the count; nobody else does.
+- A flag means two or more no-shows or late cancellations ever, or three coach cancellations in 30 days, with something new since the team's last decision.
+- Suspending a coach leaves booked sessions, unless the team calls them off. Suspending a whole account calls them all off, with full refunds. A called-off session says "The Harbourly team cancelled this session" and never says why.
+- Changing an email or password, and deleting an account, asks for the password again. Someone who logs in with Google adds a password through an emailed link before they can change their email.
+- A username can change three times in 30 days. The old one is free for others at once, and links to a coach's old address stop working.
+- A coach's currency is always their country's. A gamer who chose another one is moved to it when they start an application.
+- Deleting is also blocked by a payout still on its way and an open payment report, not only by sessions and disputes.
+
 ## Waiting on the owner
+
+- **Deleted accounts, before the app can go live.** Decide what is wiped and what is kept (records of payments, reviews they wrote, chat and reports about others), and how soon after someone asks. This is a legal question, so check it against the privacy policy. Then the erasing itself can be built.
+- **Changing an email** uses a Supabase call tested only against the pretend sign-in. Try it once with a password account, and once with an account that has both Google and a password: check that Google still logs in to the same account afterwards.
 
 - **Coaches getting ready, before the first real coach.** Payout setup, the image check and public images are tested only against pretend services. They are **untested against Stripe, Xendit, Sightengine and Supabase Storage** until these are done:
   1. Say yes to **Sightengine** as the image check, or name another. Then `SIGHTENGINE_API_USER` and `SIGHTENGINE_API_SECRET` in Vercel, and one try with an ordinary photo, a refused one and a caption. Its answers' exact names weren't confirmed; if one differs, every picture is turned away with "We couldn't check", never let through.

@@ -92,6 +92,14 @@ select team.lift_account   ('USERNAME');
 - Suspending a whole account calls off everything they had coming up, and refunds it in full. Sessions that are over are still paid or settled as usual.
 - Scamming, or predatory or grooming conduct, is a permanent ban at once: `select team.suspend_account('USERNAME', 'Why.', for_good => true);` It can't be undone.
 
+## People who want their account deleted
+
+```sql
+select * from team.deletions;    -- the longest waiting first
+```
+
+They're already logged out and off the site, and nothing of theirs was open when they asked. If they log in they can still take it back, and then they're gone from this list. **Never delete the row**: bookings and payments hang on it. What to wipe and what to keep has to be decided first (see "Waiting on the owner" in `BUILD-LOOP.md`), so for now only note who is waiting.
+
 ## Stuck money
 
 ```sql

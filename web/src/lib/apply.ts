@@ -32,6 +32,8 @@ export const canCoachFrom = async (who: string) => (await readAs(who, (tx) => tx
 
 /** Starts a draft. Pressing twice does nothing more. False if their country isn't open to coaches. */
 export async function startApplication(who: string) {
+  // Coaches set prices and are paid in their country's currency, whatever they chose to see prices in as a gamer.
+  await db()`update accounts a set currency = n.currency from countries n where a.id = ${who} and n.code = a.country and n.payout_provider is not null and a.currency <> n.currency and not exists (select from coaches c where c.id = a.id)`;
   const [row] = await db()`
     insert into coaches (id) select a.id from accounts a join countries n on n.code = a.country where a.id = ${who} and n.payout_provider is not null
     on conflict (id) do update set id = excluded.id returning id`;

@@ -13,6 +13,8 @@ export type Auth = {
   checkPassword(email: string, password: string): Promise<'ok' | 'unverified' | null>;
   setPassword(id: string, password: string): Promise<'ok' | 'weak'>;
   confirmEmail(id: string): Promise<void>;
+  /** Moves a sign-in to an address that has been proven. */
+  changeEmail(id: string, email: string): Promise<'ok' | 'taken'>;
   /** Where to send the browser, and a secret this browser keeps until it comes back. */
   startGoogle(returnTo: string): Promise<{ url: string; verifier: string }>;
   finishGoogle(code: string, verifier: string): Promise<{ id: string } | null>;
@@ -59,6 +61,12 @@ export function supabaseAuth(url: string, key: string, ip: string): Auth {
     async confirmEmail(id) {
       const { error } = await client().auth.admin.updateUserById(id, { email_confirm: true });
       if (error) throw error;
+    },
+    async changeEmail(id, email) {
+      const { error } = await client().auth.admin.updateUserById(id, { email, email_confirm: true });
+      if (error?.code === 'email_exists' || error?.code === 'user_already_exists') return 'taken';
+      if (error) throw error;
+      return 'ok';
     },
     async startGoogle(returnTo) {
       const { auth, kept } = client();

@@ -41,7 +41,7 @@ export async function holdTime(gamerId: string, username: string, gameId: string
   const sql = db(), [coach] = await getCoaches(null, username), listing = coach?.games.find((g) => g.gameId === gameId);
   if (!coach || !listing) return { problem: 'coach' };
   if (coach.id === gamerId) return { problem: 'own' };
-  if (!(await sql`select 1 from accounts where id = ${gamerId} and phone_verified_at is not null and suspended_at is null`).length) return { problem: 'phone' };
+  if (!(await sql`select 1 from accounts where id = ${gamerId} and phone_verified_at is not null and suspended_at is null and deletion_requested_at is null`).length) return { problem: 'phone' };
 
   type Mine = { id: string; same: boolean; hour: boolean };
   const mine = (from: Sql | Tx = sql) => from<Mine[]>`

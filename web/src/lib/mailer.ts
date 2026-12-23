@@ -7,7 +7,7 @@ import { siteUrl } from './services/standin';
 
 const TRIES = 10, BATCH = 5;
 /** Their links work like a key, so they are wiped once sent. */
-const SECRET = ['verify_email', 'reset_password'];
+const SECRET = ['verify_email', 'reset_password', 'confirm_email'];
 type Row = { id: string; key: string; to: string; zone: string; kind: string; data: Record<string, string>; attempts: number };
 
 /**
@@ -22,8 +22,8 @@ export async function sendEmails(most = 200) {
       with claimed as (
         update emails set attempts = attempts + 1, send_after = now() + least(power(2, attempts), 360) * interval '1 minute'
         where id in (select id from emails where sent_at is null and send_after <= now() and attempts < ${TRIES} order by send_after, id limit ${BATCH} for update skip locked)
-        returning id, dedupe_key, account_id, kind, data, attempts)
-      select c.id, c.dedupe_key as key, u.email as to, coalesce(a.time_zone, 'Asia/Singapore') as zone, c.kind, c.data, c.attempts
+        returning id, dedupe_key, account_id, kind, data, attempts, recipient)
+      select c.id, c.dedupe_key as key, coalesce(c.recipient, u.email) as to, coalesce(a.time_zone, 'Asia/Singapore') as zone, c.kind, c.data, c.attempts
       from claimed c join auth.users u on u.id = c.account_id left join accounts a on a.id = c.account_id`;
     if (!rows.length) break;
     taken += rows.length;
@@ -31,7 +31,7 @@ export async function sendEmails(most = 200) {
       try {
         const letter = compose({ ...e, now: new Date(), ...await facts(e.data) });
         if (letter) { await service.send({ key: e.key, to: e.to, ...layout(letter, site) }); sent++; }
-        await sql`update emails set sent_at = now(), skipped = ${!letter}, data = ${SECRET.includes(e.kind) ? sql`data - 'path'` : sql`data`} where id = ${e.id}`;
+        await sql`update emails set sent_at = now(), recipient = null, skipped = ${!letter}, data = ${SECRET.includes(e.kind) ? sql`data - 'path'` : sql`data`} where id = ${e.id}`;
       } catch (err) { console.error(`Email ${e.id} (${e.kind}) not sent, try ${e.attempts} of ${TRIES}`, err); }
     }));
   }

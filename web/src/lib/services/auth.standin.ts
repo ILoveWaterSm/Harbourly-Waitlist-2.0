@@ -25,6 +25,10 @@ export function standInAuth(): Auth {
       return 'ok';
     },
     async confirmEmail(id) { await sql`update auth.users set email_confirmed_at = coalesce(email_confirmed_at, now()) where id = ${id}`; },
+    async changeEmail(id, email) {
+      try { await sql`update auth.users set email = ${email}, email_confirmed_at = now() where id = ${id}`; return 'ok'; }
+      catch (e) { if ((e as { code?: string }).code === '23505') return 'taken'; throw e; }
+    },
     // "Google" comes straight back with the verifier as its code; finishGoogle signs in as whoever the test-google cookie names.
     async startGoogle(returnTo) {
       const verifier = randomBytes(16).toString('hex');
