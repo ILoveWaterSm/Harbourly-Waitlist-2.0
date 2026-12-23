@@ -72,10 +72,10 @@ Stage 4, book and pay
 - [x] Independent review
 
 Stage 5, manage the booking
-- [ ] Session detail before the session, both roles; My sessions; Coach sessions
+- [x] Session detail before the session, both roles; My sessions; Coach sessions
 - [ ] Gamer dashboard and To do page
-- [ ] Cancelling and refunds; timed jobs; email sending and reminders
-- [ ] Rescheduling
+- [x] Cancelling and refunds; timed jobs; email sending and reminders
+- [x] Rescheduling
 
 Stage 6, live session
 - [ ] Join, wait, voice, attendance, leave and rejoin

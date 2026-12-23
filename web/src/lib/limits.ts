@@ -21,6 +21,7 @@ const RULES = {
   codeTry: [10, HOUR],
   hold: [20, HOUR],                 // times held by one person, so nobody can block a calendar
   pay: [40, HOUR],
+  manage: [30, HOUR],               // cancelling and asking for new times
 } as const satisfies Record<string, readonly [number, number]>;
 type Rule = keyof typeof RULES;
 type Try = [Rule, string];

@@ -87,8 +87,8 @@ describe('who can read what', () => {
     const list = (role: string) => held.filter((h) => h.role === role).map((h) => `${h.can} ${h.name}`).sort();
     expect(list('public')).toEqual([]);
     expect(list('anon')).toEqual(everyone.map((n) => `SELECT ${n}`).sort());
-    // Bookings go column by column: never the fee, the total, or what we know about the payment.
-    const booking = (await sql`select attname from pg_attribute where attrelid = 'bookings'::regclass and attnum > 0`).map((a) => a.attname).filter((n) => !['platform_fee', 'total', 'payment_finishing'].includes(n));
+    // Bookings go column by column: never the fee, the total, the refund, or what we know about the payment.
+    const booking = (await sql`select attname from pg_attribute where attrelid = 'bookings'::regclass and attnum > 0`).map((a) => a.attname).filter((n) => !['platform_fee', 'total', 'gamer_refund', 'payment_finishing'].includes(n));
     expect(list('authenticated')).toEqual([...everyone, ...members, ...booking.map((n) => `bookings.${n}`)].map((n) => `SELECT ${n}`).sort());
   });
   it('visitors and members can run no function, and new things start closed', async () => {

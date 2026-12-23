@@ -1,6 +1,6 @@
 import Stripe from 'stripe';
 import { MINUTE } from '../time';
-import { BadMessage, type Message, type Payments } from './payments';
+import { BadMessage, type Message, type Payments, type Refund } from './payments';
 
 /** Stripe's shortest life for a payment page is 30 minutes from when it opens, so it can outlast the hold. Letting go of the hold closes it. */
 const SHORTEST = 31 * MINUTE;
@@ -8,6 +8,10 @@ const SHORTEST = 31 * MINUTE;
 const tell = (id: string, about: Message['about'], s: Stripe.Checkout.Session): Message => ({
   id, about, payment: s.client_reference_id ?? '', ref: s.id, charge: typeof s.payment_intent === 'string' ? s.payment_intent : s.payment_intent?.id ?? null,
   amount: s.amount_total ?? 0, currency: (s.currency ?? '').toUpperCase(),
+});
+
+const refundState = (r: Stripe.Refund): Refund => ({
+  ref: r.id, state: r.status === 'succeeded' ? 'sent' : r.status === 'failed' || r.status === 'canceled' ? 'failed' : 'waiting', why: r.failure_reason ?? undefined,
 });
 
 /** Stripe Checkout, hosted page. Money lands with Harbourly; the coach is paid by a later transfer (Stage 7). `options` is for tests. */
@@ -41,9 +45,19 @@ export function stripePayments(key: string, webhookSecret: string, options: Stri
         return how === 'requires_payment_method' || how === 'canceled' ? 'closed' : 'finishing';
       }
     },
+    async refund({ id, payment, charge, amount, ref }) {
+      if (ref) return refundState(await stripe.refunds.retrieve(ref));
+      // Stripe forgets idempotency keys after a while, so look for one we made earlier before making another.
+      const made = (await stripe.refunds.list({ payment_intent: charge, limit: 100 })).data.find((r) => r.metadata?.transfer === id);
+      return refundState(made ?? await stripe.refunds.create({ payment_intent: charge, amount, metadata: { transfer: id, payment } }, { idempotencyKey: `refund-${id}` }));
+    },
     async read(body, headers) {
       let event: Stripe.Event;
       try { event = stripe.webhooks.constructEvent(body, headers.get('stripe-signature') ?? '', webhookSecret); } catch (e) { throw new BadMessage(String(e)); }
+      if (event.type === 'refund.failed') {
+        const r = event.data.object as Stripe.Refund;
+        return r.metadata?.payment ? { id: event.id, about: 'refund_failed', payment: r.metadata.payment, ref: r.id, charge: null, amount: r.amount, currency: r.currency.toUpperCase() } : null;
+      }
       const about = event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded' ? 'paid'
         : event.type === 'checkout.session.async_payment_failed' ? 'failed' : event.type === 'checkout.session.expired' ? 'expired' : null;
       if (!about) return null;

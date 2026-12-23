@@ -1,5 +1,3 @@
-import { createServer, type IncomingMessage } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import Stripe from 'stripe';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { getOwnBooking, holdTime, letGo, runOut, runOutAll, startPayment, takeMessage } from './bookings';
@@ -10,6 +8,7 @@ import { pretendToPay, standInPayments } from './services/payments.standin';
 import { stripePayments } from './services/stripe';
 import { xenditPayments } from './services/xendit';
 import { freeTimes } from './time';
+import { pretend } from '../test/provider';
 
 beforeAll(() => { process.env.TEST_LOGIN = '1'; });
 afterEach(() => vi.unstubAllEnvs());
@@ -198,16 +197,6 @@ it('the payment stand-in never runs on the live site', () => {
 
 /** Answers the way the providers document. It proves we ask and read correctly, not that the providers agree. */
 describe('the real services, against a pretend provider', () => {
-  type Asked = { path: string; body: string; headers: IncomingMessage['headers'] };
-  async function pretend(answer: (a: Asked) => [number, object], run: (port: number, asked: Asked[]) => Promise<void>) {
-    const asked: Asked[] = [], server = createServer(async (req, res) => {
-      let body = ''; for await (const part of req) body += part;
-      const a = { path: `${req.method} ${req.url}`, body, headers: req.headers }; asked.push(a);
-      const [status, json] = answer(a); res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(json));
-    }).listen(0);
-    await new Promise((r) => server.once('listening', r));
-    try { await run((server.address() as AddressInfo).port, asked); } finally { server.close(); }
-  }
   const order = { id: '11111111-1111-4111-8111-111111111111', amount: 196100, currency: 'PHP', title: 'One-hour session', email: 'a@example.com', until: new Date(Date.now() + 5 * 60_000), doneUrl: 'https://app.example/done', stoppedUrl: 'https://app.example/done?stopped=1' };
 
   it('Stripe', () => pretend(({ path }) => {

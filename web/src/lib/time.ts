@@ -20,6 +20,9 @@ export const LIMITS = {
   noShowRespond: DAY,
   review: 30 * DAY,
   paymentProblem: 30 * DAY,
+  resolvedStays: 7 * DAY,   // how long a settled problem stays on the dashboard
+  reminders: [DAY, HOUR],
+  confirmReminder: DAY,
   session: 30 * DAY,        // without a visit
   verifyLink: DAY,
   resetLink: HOUR,
@@ -40,6 +43,8 @@ export const noShowFrom = (start: Date) => at(start, LIMITS.noShowAfter);
 
 export const canBook = (now: Date, start: Date) =>
   start >= at(now, LIMITS.earliestBooking) && start <= at(now, LIMITS.latestBooking);
+/** Times offered in a reschedule. The coach could still be booked then, and it isn't too close to agree on. */
+export const canOffer = (now: Date, at_: Date) => at_ >= at(now, LIMITS.rescheduleUntil) && at_ <= at(now, LIMITS.latestBooking);
 export const canReschedule = (now: Date, start: Date) => start >= at(now, LIMITS.rescheduleUntil);
 export const canJoin = (now: Date, start: Date) => now >= joinOpensAt(start) && now < endOf(start);
 
@@ -103,6 +108,12 @@ export function formatDay(d: Date, zone: string) {
   const p = parts(d, zone);
   return `${p.weekday} ${p.day} ${MONTHS[p.month - 1]}`;
 }
+/** Monday, 5 October */
+export const formatToday = (d: Date, zone: string) => new Intl.DateTimeFormat('en-GB', { timeZone: zone, weekday: 'long', day: 'numeric', month: 'long' }).format(d).replace(/^(\w+),? /, '$1, ');
+export function greeting(d: Date, zone: string) {
+  const h = parts(d, zone).hour;
+  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+}
 /** Oct 2026 */
 export function formatMonth(d: Date, zone: string) {
   const p = parts(d, zone);
@@ -123,8 +134,9 @@ export function formatWhen(d: Date, zone: string, now = new Date()) {
   const day = key === dayKey(now, zone) ? 'Today' : key === dayKey(at(now, DAY), zone) ? 'Tomorrow' : formatDay(d, zone);
   return `${day}, ${formatClock(d, zone)} ${zoneName(zone)}`;
 }
-/** 29h 38m, 24m */
+/** 29h 38m, 24m, and whole days from 3 days up */
 export function formatLeft(ms: number) {
+  if (ms >= 3 * DAY) return `${Math.floor(ms / DAY)} days`;
   const m = Math.max(0, Math.floor(ms / MINUTE));
   return m >= 60 ? `${Math.floor(m / 60)}h ${two(m % 60)}m` : `${m}m`;
 }

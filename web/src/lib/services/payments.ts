@@ -10,10 +10,17 @@ export type Payments = {
   open(p: { id: string; amount: number; currency: string; title: string; email: string; until: Date; doneUrl: string; stoppedUrl: string }): Promise<{ ref: string; url: string }>;
   /** Shuts the page so it can't be paid any more. Too late if it's being paid ('finishing') or has been: then it gives the same message the provider sends about it. */
   close(ref: string): Promise<'closed' | 'finishing' | Message>;
+  /**
+   * Gives money back. `id` is our transfer's id: asking again with it never refunds twice. `ref` is the provider's id for the refund, once
+   * there is one. 'waiting' means the provider has it but isn't done, so ask again later. Throws if it should simply be tried again.
+   */
+  refund(r: { id: string; payment: string; charge: string; amount: number; currency: string; ref: string | null }): Promise<Refund>;
   /** Reads a message sent to /api/payments/<name>. Throws BadMessage if the provider didn't send it; null if it isn't about anything we act on. */
   read(body: string, headers: Headers): Promise<Message | null>;
 };
-export type Message = { id: string; about: 'paid' | 'failed' | 'expired'; payment: string; ref: string; charge: string | null; amount: number; currency: string };
+export type Refund = { ref: string; state: 'sent' | 'waiting' | 'failed'; why?: string };
+/** 'refund_failed': a refund that had gone through came back. `ref` is then the refund's id. */
+export type Message = { id: string; about: 'paid' | 'failed' | 'expired' | 'refund_failed'; payment: string; ref: string; charge: string | null; amount: number; currency: string };
 export class BadMessage extends Error {}
 
 export type Provider = 'stripe' | 'xendit';

@@ -3,7 +3,7 @@ import type { Sql } from 'postgres';
 import { getCoaches, getHours } from './coaches';
 import { db, readAs, type Tx } from './db';
 import { charge, COMMISSION } from './money';
-import { putEmail } from './outbox';
+import { putEmail, soon } from './outbox';
 import { paymentsFor, paymentsNamed, type Message, type Payments, type Provider } from './services/payments';
 import { siteUrl } from './services/standin';
 import { freeTimes, LIMITS } from './time';
@@ -124,7 +124,7 @@ async function release(id: string, ranOut: boolean): Promise<Released> {
   }) as Released | null;
   return freed ?? release(id, ranOut);
 }
-/** Tidies away every hold that has run out. For the timed job (Stage 5). In no order, so ones that keep failing can't block the rest. */
+/** Tidies away every hold that has run out. For the timed job. In no order, so ones that keep failing can't block the rest. */
 export async function runOutAll() {
   for (const { id } of await db()<{ id: string }[]>`select id from bookings where status = 'pending_payment' and hold_expires_at <= now() order by random() limit 100`)
     await runOut(id).catch((e: unknown) => console.error(`Hold ${id} not released`, e));
@@ -163,8 +163,8 @@ export async function startPayment(gamerId: string, id: string): Promise<string 
  * Acts on a provider's message. This is the only thing that confirms a booking. Each message counts once, and if anything
  * here fails nothing is kept, so the provider sends it again. `release` passes on what it hears when it asks about a page.
  */
-export function takeMessage(provider: Payments['name'], m: Message) {
-  return db().begin(async (tx) => {
+export async function takeMessage(provider: Payments['name'], m: Message) {
+  await db().begin(async (tx) => {
     if (!(await tx`insert into provider_events (provider, event_id) values (${provider}, ${m.id}) on conflict do nothing returning 1`).length) return;
     const [known] = UUID.test(m.payment) ? await tx<{ booking: string }[]>`select booking_id as booking from payments where id = ${m.payment} and provider = ${provider}` : [];
     if (!known) throw new Error(`${provider} sent a message about a payment we don't know: ${m.payment}`);
@@ -173,6 +173,11 @@ export function takeMessage(provider: Payments['name'], m: Message) {
     const [p] = await tx<{ status: string; ref: string | null; amount: number; currency: string }[]>`
       select status, provider_ref as ref, amount, currency from payments where id = ${m.payment}`;
     if (!b || !p) return;
+    if (m.about === 'refund_failed') {
+      // It counted as sent, and came back. It needs a person: the card or account it went to is probably closed.
+      await tx`update transfers set status = 'failed', last_error = 'Came back after it was sent' where payment_id = ${m.payment} and kind = 'refund' and provider_ref = ${m.ref}`;
+      return console.error(`Refund ${m.ref} for payment ${m.payment} came back`);
+    }
     if (m.about !== 'paid') {
       if (!p.ref || p.ref === m.ref) await tx`update payments set status = ${m.about} where id = ${m.payment} and status = 'open'`;
       await tx`update bookings set payment_finishing = false where id = ${b.id} and payment_finishing`;
@@ -202,8 +207,9 @@ export function takeMessage(provider: Payments['name'], m: Message) {
     await putEmail(tx, `payment_received:${b.id}:coach`, b.coach, 'payment_received', { booking: b.id, as: 'coach', path: `/coach/sessions/${b.id}` });
   });
 }
-/** Money we can't use goes back in full: written here, sent by the refund job (Stage 5). */
+/** Money we can't use goes back in full: written here, sent afterwards by `sendRefunds`. */
 async function giveBack(tx: Tx, b: { id: string; gamer: string }, payment: string, m: Message) {
   await tx`insert into transfers (booking_id, payment_id, kind, amount, currency) values (${b.id}, ${payment}, 'refund', ${m.amount}, ${m.currency})`;
   await putEmail(tx, `payment_returned:${payment}`, b.gamer, 'payment_returned', { booking: b.id, payment });
+  soon(async () => (await import('./refunds')).sendRefunds());
 }

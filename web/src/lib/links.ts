@@ -1,7 +1,7 @@
 import 'server-only';
 import { db } from './db';
 import { withNext } from './next';
-import { standInsAllowed } from './services/standin';
+import { mailSoon } from './outbox';
 import { hash, newToken } from './session';
 import { LIMITS } from './time';
 
@@ -15,7 +15,7 @@ export async function userByEmail(email: string): Promise<AuthUser | null> {
 /** Puts an email in the outbox. `data.path` is a page on this site; the sender adds the address in front. */
 export async function queueEmail(userId: string, kind: string, data: Record<string, string> = {}) {
   await db()`insert into emails (dedupe_key, account_id, kind, data) values (${`${kind}:${newToken()}`}, ${userId}, ${kind}, ${db().json(data)})`;
-  if (standInsAllowed()) console.log(`[stand-in] email ${kind}: ${data.path ?? ''}`);
+  mailSoon();
 }
 
 type Kind = 'verify' | 'reset';

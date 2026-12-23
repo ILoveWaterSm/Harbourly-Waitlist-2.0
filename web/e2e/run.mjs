@@ -56,7 +56,11 @@ function toolkit(problems, contexts) {
   const mail = async (to, kind) => {
     for (let i = 0; i < 20; i++) {
       const [row] = await sql`select e.data from emails e join auth.users u on u.id = e.account_id where u.email = ${to} and e.kind = ${kind} order by e.id desc limit 1`;
-      if (row) return row.data;
+      if (row?.data.path) return row.data;
+      if (row) {                                   // sent already, and a link that works like a key is wiped then: read it in the email itself
+        const [sent] = await sql`select plain from standin.emails where recipient = ${to} and key like ${kind + '%'} order by sent_at desc limit 1`, link = sent?.plain.match(/: (\/\S+)$/m)?.[1];
+        return { ...row.data, path: link };
+      }
       await new Promise((r) => setTimeout(r, 100));
     }
     throw new Error(`No ${kind} email to ${to}`);
@@ -66,6 +70,29 @@ function toolkit(problems, contexts) {
     const [u] = await sql`insert into auth.users (email, encrypted_password, email_confirmed_at) values (${email}, crypt('harbour-test-1', gen_salt('bf', 6)), now()) returning id, email`;
     return u;
   };
+  /** A gamer of this step's own, set up and ready to open() by name. */
+  const gamer = async (zone = 'Asia/Singapore', country = 'SG', currency = 'SGD') => {
+    const name = `t${Date.now().toString(36)}${rnd()}`, email = `${name}@example.com`;
+    await sql`insert into auth.users (id, email, email_confirmed_at) values (${idOf(name)}, ${email}, now())`;
+    await sql`insert into accounts (id, username, first_name, last_name, date_of_birth, phone, phone_verified_at, country, time_zone, currency, terms_version, terms_accepted_at)
+      select ${idOf(name)}, ${name}, 'Test', 'Gamer', '1999-01-01', '+6580000000', now(), ${country}, ${zone}, ${currency}, terms_version, now() from accounts where username = 'snapking'`;
+    return name;
+  };
+  /** The top of the hour that is `hours` from now, or less than an hour sooner. */
+  const near = (hours) => new Date(Math.floor(Date.now() / 36e5 + hours) * 36e5);
+  /** Moves a booking's start, taking the hour from whoever had it. */
+  const startAt = async (id, at) => { await sql`delete from taken_hours where starts_at = ${at} and coach_id = (select coach_id from bookings where id = ${id})`; await sql`update bookings set starts_at = ${at} where id = ${id}`; };
+  /** A booking as if it had been made and paid for on the site. Gives back its id. */
+  const booking = async (gamer, coach, at, status = 'confirmed', more = {}) => {
+    await sql`delete from taken_hours where coach_id = ${idOf(coach)} and starts_at = ${at}`;
+    const [g] = await sql`select l.game_id, l.price, a.currency from coach_games l join accounts a on a.id = l.coach_id where l.coach_id = ${idOf(coach)} order by l.price limit 1`, fee = Math.round(g.price * 0.06);
+    const [b] = await sql`insert into bookings ${sql({ coach_id: idOf(coach), gamer_id: idOf(gamer), game_id: g.game_id, currency: g.currency, price: g.price, platform_fee: fee, starts_at: at, status,
+      hold_expires_at: new Date(Date.now() + 30 * 60_000), confirmed_at: status === 'pending_payment' || status === 'expired' ? null : new Date(Date.now() - 3 * 864e5), ...more })} returning id`;
+    if (status !== 'pending_payment' && status !== 'expired') await sql`insert into payments (booking_id, provider, provider_ref, provider_charge, status, amount, currency, paid_at) values (${b.id}, 'test', ${'ref_' + b.id}, ${'ch_' + b.id}, 'paid', ${g.price + fee}, ${g.currency}, now())`;
+    return b.id;
+  };
+  /** Runs the timed job, as the database does every minute. */
+  const job = () => fetch(`${base}/api/jobs`, { method: 'POST' }).then(async (r) => ok(r.ok, 'timed job: ' + await r.text()));
   /** Logs a page's browser in for real, with a session cookie. */
   const logIn = async (page, email, next = '/dashboard') => {
     await page.goto('/login?next=' + encodeURIComponent(next)); await page.getByLabel('Email').fill(email); await page.getByLabel('Password', { exact: true }).fill('harbour-test-1');
@@ -73,7 +100,7 @@ function toolkit(problems, contexts) {
   };
   /** The same build as the live site would run it, with no keys set. */
   const live = () => (liveSite ??= serve(+port + 1, { VERCEL_ENV: 'production' }));
-  return { open, ok, shot, fits, sql, idOf, base, mail, newcomer, logIn, live };
+  return { open, ok, shot, fits, sql, idOf, base, mail, newcomer, gamer, near, booking, startAt, job, logIn, live };
 }
 
 const wanted = process.argv.slice(2).filter((a) => a !== '--');

@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { MINUTE } from '../time';
-import { BadMessage, type Message, type Payments } from './payments';
+import { BadMessage, type Message, type Payments, type Refund } from './payments';
 
 /** Xendit's shortest life for a payment page is 10 minutes, so near the end it can outlast the hold. Letting go of the hold closes it. */
 const SHORTEST = 11 * MINUTE;
@@ -11,6 +11,11 @@ type Session = {
   payment_session_id: string; reference_id: string; status: 'ACTIVE' | 'COMPLETED' | 'EXPIRED' | 'CANCELED';
   amount: number; currency: string; payment_link_url?: string; payment_id?: string | null; payment_request_id?: string | null;
 };
+type XRefund = { id: string; status: string; reference_id?: string | null; failure_code?: string | null };
+const refundState = (r: XRefund): Refund => {
+  if (!r.id || !r.status) throw new Error('Xendit answered without a refund');
+  return { ref: r.id, state: r.status === 'SUCCEEDED' ? 'sent' : r.status === 'FAILED' || r.status === 'CANCELLED' ? 'failed' : 'waiting', why: r.failure_code ?? undefined };
+};
 /** What a session means for us. Null while it can still be paid. The same id each time, so hearing it twice counts once. */
 const tell = (s: Session): Message | null => (s.status === 'ACTIVE' ? null : {
   id: `${s.payment_session_id}:${s.status}`, about: s.status === 'COMPLETED' ? 'paid' : 'expired', payment: s.reference_id, ref: s.payment_session_id,
@@ -20,12 +25,12 @@ const digest = (s: string) => createHash('sha256').update(s).digest();
 
 /** Xendit Payment Sessions, hosted page (docs.xendit.co, "Create a session"). */
 export function xenditPayments(key: string, webhookToken: string, base = 'https://api.xendit.co'): Payments {
-  async function call(method: 'GET' | 'POST', path: string, body?: object) {
+  async function call<T = Session>(method: 'GET' | 'POST', path: string, body?: object, once?: string) {
     const res = await fetch(base + path, {
       method, signal: AbortSignal.timeout(10_000), body: body && JSON.stringify(body),
-      headers: { Authorization: 'Basic ' + Buffer.from(key + ':').toString('base64'), ...(body && { 'Content-Type': 'application/json' }) },
+      headers: { Authorization: 'Basic ' + Buffer.from(key + ':').toString('base64'), ...(body && { 'Content-Type': 'application/json' }), ...(once && { 'idempotency-key': once }) },
     });
-    const answer = await res.json().catch(() => ({})) as Session & { error_code?: string };
+    const answer = await res.json().catch(() => ({})) as T & { error_code?: string };
     return { ok: res.ok, code: answer.error_code, answer, failed: new Error(`Xendit answered ${res.status} ${answer.error_code ?? ''}`) };
   }
   const look = async (ref: string) => {
@@ -50,6 +55,16 @@ export function xenditPayments(key: string, webhookToken: string, base = 'https:
       const ended = tell(await look(ref));
       if (!ended) throw r.failed;
       return ended.about === 'paid' ? ended : 'closed';
+    },
+    async refund({ id, charge, amount, currency, ref }) {
+      const get = async <T>(path: string) => { const r = await call<T>('GET', path); if (!r.ok) throw r.failed; return r.answer; };
+      if (ref) return refundState(await get<XRefund>(`/refunds/${encodeURIComponent(ref)}`));
+      // One we made earlier and never heard back about, before making another.
+      const made = (await get<{ data?: XRefund[] }>(`/refunds?payment_request_id=${encodeURIComponent(charge)}&limit=100`)).data?.find((r) => r.reference_id === id);
+      if (made) return refundState(made);
+      const r = await call<XRefund>('POST', '/refunds', { payment_request_id: charge, reference_id: id, amount: amount / UNIT, currency, reason: 'CANCELLATION' }, `refund-${id}`);
+      if (!r.ok) throw r.failed;
+      return refundState(r.answer);
     },
     /** Xendit proves itself with a fixed secret, not a signature over the message. So the message is only a nudge, and what counts is asked for. */
     async read(body, headers) {

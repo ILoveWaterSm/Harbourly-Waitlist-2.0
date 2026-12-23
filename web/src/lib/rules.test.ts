@@ -76,7 +76,7 @@ describe('time limits', () => {
     expect(zoneDifference('Asia/Manila', 'Asia/Singapore')).toBe('same time as you');
     expect(formatSession(start, 'Asia/Singapore')).toBe('Wed 7 Oct, 20:00–21:00 SGT');
     expect([30 * MINUTE, HOUR, 72 * HOUR].map(inWords)).toEqual(['30 minutes', '1 hour', '72 hours']);
-    expect(formatLeft(29 * HOUR + 38 * MINUTE)).toBe('29h 38m');
+    expect(formatLeft(29 * HOUR + 38 * MINUTE)).toBe('29h 38m'); expect(formatLeft(72 * HOUR - 1)).toBe('71h 59m'); expect(formatLeft(100 * HOUR)).toBe('4 days');
   });
 });
 

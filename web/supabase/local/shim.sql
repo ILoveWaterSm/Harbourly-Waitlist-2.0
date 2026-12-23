@@ -27,3 +27,8 @@ create table standin.payments (
   ref text primary key, payment_id uuid not null, amount int not null, currency text not null, title text not null,
   done_url text not null, stopped_url text not null, status text not null default 'open'
 );
+-- `state` can be set by a test: waiting, failed, or down (the provider doesn't answer).
+create table standin.refunds (id uuid primary key, charge text not null, amount int not null, currency text not null, state text not null default 'sent');
+
+-- What the stand-in for Resend "sent" (src/lib/services/email.standin.ts).
+create table standin.emails (key text primary key, recipient text not null, subject text not null, html text not null, plain text not null, sent_at timestamptz not null default now());
