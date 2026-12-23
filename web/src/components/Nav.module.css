@@ -1,0 +1,10 @@
+.nav, .block { display: grid; }
+.nav { gap: var(--space-6); }
+.block { gap: 2px; }
+.label { padding: 0 var(--space-3) 6px; color: var(--faint); font-size: 13.5px; }
+.link { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; padding: 0 var(--space-3); border-radius: 10px; color: var(--muted); font-weight: 600; font-size: 15px; text-decoration: none; }
+.link:hover { color: var(--ink); }
+.link[aria-current] { background: #13233c99; color: var(--ink); }
+.link[aria-current] svg { color: var(--green); }
+.become { justify-self: start; margin-left: var(--space-3); color: var(--green); font-weight: 600; font-size: 15px; text-decoration: underline var(--green-line); text-underline-offset: 4px; }
+.become:hover { text-decoration-color: var(--green); }

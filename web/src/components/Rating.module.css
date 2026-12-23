@@ -1,0 +1,6 @@
+.rating { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.rating svg { color: var(--green); }
+.rating b { font-weight: 600; }
+.count, .none { color: var(--muted); }
+.stars { display: inline-flex; gap: 2px; color: var(--green); }
+.off { color: var(--subtle); }

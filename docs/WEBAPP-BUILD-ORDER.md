@@ -1,20 +1,20 @@
 # Harbourly webapp: code build order
 
-The order the real webapp is built in, up to the debut (first public release). Written 22 Dec 2026. **Proposed: not yet approved.**
+The order the real webapp is built in, up to the debut (first public release). Written 22 Dec 2026. **Approved 23 Dec 2026** with the recommended answers. How it is worked through, the agreed look and progress: `BUILD-LOOP.md`.
 
 `design/BUILD-ORDER.md` is the order the pages were *designed* in. This file is the order they are *coded* in, which differs because code depends on data. Behaviour comes from `design/DECISIONS.md` and `design/USER-FLOW.md`; if this file disagrees with them, they win.
 
 ## How it is ordered
 
 1. **One working path first.** Browse, book, pay, hold the session, confirm, coach paid. Everything else hangs off that path.
-2. **Each stage ends in something you can click through** on a preview link. The next stage starts after you've reviewed it.
+2. **Each stage ends in something you can click through** on a preview link. The owner reviews after stages 2, 7 and 9.
 3. **Test coaches first, coach sign-up later.** The gamer side runs on seeded coaches (the fictional cast in the mockups), so it doesn't wait for coach onboarding.
 4. **Outside services sit behind one small interface each**, with a stand-in version. A slow approval from Stripe or Xendit never stops the build.
 5. **Rules live on the server and in the database**, not in the page: prices, refund amounts, time limits, who can see what.
 
 ## Design approach
 
-- The look comes from the waitlist site through the design system already extracted from it: same colours, fonts, logo, buttons and green accent. The webapp-only rules in DECISIONS.md ("Visual rules for the webapp") apply: flat cards, no background grid or grain.
+- The look comes from the waitlist site through the design system already extracted from it: same colours, fonts, logo, buttons and green accent. The app also uses the waitlist's background grid, grain and card style. See "Look" in `BUILD-LOOP.md`.
 - Pages 01 to 10 are designed. They are ported to code state by state.
 - Pages 11 to 25 have a written spec but no mockup. They are built directly in code from the same components, and reviewed on the preview link.
 - Content hierarchy, checked on every page: one page title, one primary action, what needs action first, then details, then history.

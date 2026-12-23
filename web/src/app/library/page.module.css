@@ -1,0 +1,5 @@
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); margin-top: var(--space-8); }
+.grid > * { display: grid; gap: var(--space-5); align-content: start; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.statuses { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--space-3); }
+@media (max-width: 1100px) { .grid { grid-template-columns: minmax(0, 1fr); } }

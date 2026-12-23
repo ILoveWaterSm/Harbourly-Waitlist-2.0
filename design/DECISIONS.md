@@ -211,6 +211,8 @@ In the design
 
 ## Visual rules for the webapp (design system adaptations)
 
+> Changed 23 Dec 2026: the app is built with the original waitlist look (grid, grain, card style), and without capital labels, monospace data or dot-joined details. `docs/BUILD-LOOP.md`, "Look", wins where the two differ.
+
 - Tokens are used by their exact design-system names (`--bg`, `--surface`, `--space-*`, `--radius-*`, `--text-*`, `--font-*`). No `--pad`.
 - Flat surfaces: page `--bg`, cards solid `--surface`, inset areas (chat panel, list rows) `--bg-mid`. No gradients on cards.
 - One new shadow token for all cards: `--shadow-flat` (about `0 1px 2px #00000059`).

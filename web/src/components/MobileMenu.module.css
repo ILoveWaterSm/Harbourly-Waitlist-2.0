@@ -1,0 +1,6 @@
+.wrap { display: none; }
+.toggle { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; padding: 0; border: 0; background: none; cursor: pointer; }
+/* The bar above has a backdrop filter, which makes it the containing block, so the sheet is sized from the viewport. */
+.sheet { position: absolute; inset: 100% 0 auto; height: calc(100dvh - var(--nav)); overflow-y: auto; display: grid; gap: var(--space-5); align-content: start; padding: var(--space-5) var(--space-3); background: var(--bg); }
+.sheet[hidden] { display: none; }
+@media (max-width: 999px) { .wrap { display: block; } }

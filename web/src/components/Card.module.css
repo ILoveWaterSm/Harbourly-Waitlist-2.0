@@ -1,0 +1,5 @@
+.card { position: relative; min-width: 0; padding: var(--space-6); border-radius: var(--radius-xl); background: var(--card); box-shadow: var(--shadow-card-sm); }
+.card::before { content: ""; position: absolute; inset: 0 24px auto; height: 1px; background: var(--card-line); opacity: .45; }
+.lit::before { opacity: 1; }
+.flush { padding: 0; overflow: hidden; }
+@media (max-width: 640px) { .card { padding: var(--space-5); border-radius: var(--radius-lg); } .flush { padding: 0; } }

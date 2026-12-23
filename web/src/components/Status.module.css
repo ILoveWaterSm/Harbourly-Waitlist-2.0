@@ -1,0 +1,4 @@
+.status { display: inline-grid; gap: 2px; font-weight: 600; font-size: 14px; line-height: 1.4; white-space: nowrap; }
+.good { color: var(--green); }
+.act { color: var(--amber); }
+.over { color: var(--muted); }
