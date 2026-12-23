@@ -105,6 +105,13 @@ describe('who can read what', () => {
       await tx.unsafe('drop table public.fresh; drop function public.fresh_fn()');
     });
   });
+  it('only the team’s own login can reach what the team runs', async () => {
+    const roles = await sql`select r as role, has_schema_privilege(r, 'team', 'usage') as inside from unnest(array['anon', 'authenticated', 'service_role']) r`;
+    expect(roles.every((r) => !r.inside)).toBe(true);
+    expect(await sql`select p.proname from pg_proc p, unnest(array['anon', 'authenticated']) r where p.pronamespace = 'team'::regnamespace and has_function_privilege(r, p.oid, 'execute')`).toEqual([]);
+    expect(await sql`select c.relname from pg_class c, unnest(array['anon', 'authenticated']) r where c.relnamespace = 'team'::regnamespace and c.relkind = 'v' and has_table_privilege(r, c.oid, 'select')`).toEqual([]);
+    await expect(sql.begin(async (tx) => { await tx.unsafe('set local role authenticated'); await tx`select team.refund(gen_random_uuid())`; })).rejects.toThrow(/permission denied for schema team/);
+  });
   it('every table has row-level security on', async () => {
     expect(await sql`select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity`).toHaveLength(0);
   });
