@@ -31,6 +31,11 @@ export function compose({ kind, data, zone, now, b, request, report, returned }:
     case 'application_sent': return { subject: 'We’ve got your coach application', lines: ['The team checks every application by hand, and compares your ranks with your screenshots. We’ll email you the answer. You don’t need to do anything until then.'], button: 'View your application', path };
     case 'application_approved': return { subject: 'You’re approved to coach on Harbourly', lines: ['Your ranks check out. Before gamers can book you, set up your payouts and finish your profile. Your Coach dashboard shows what’s left.'], button: 'Finish setting up', path };
     case 'application_rejected': return { subject: 'Your coach application needs a change', lines: [REJECTIONS[data.reason as Rejection] ?? '', ...(data.note ? [`From the team: “${data.note}”`] : []), data.until ? `You can send it again from ${formatDay(new Date(data.until), zone)}. Everything you entered is still there, and you can change it before then.` : 'You can change it and send it again now. Everything you entered is still there.'].filter(Boolean), button: 'Change your application', path };
+    case 'still_to_finish': {
+      const left = data.left?.split(',') ?? [], all = { payout: 'Set up your payouts', phone: 'Verify your phone', profile: 'Finish your profile' };
+      return { subject: 'Finish setting up to go live', lines: ['You’re approved to coach on Harbourly, but gamers can’t book you yet. Here’s what’s left:', ...Object.entries(all).filter(([k]) => left.includes(k)).map(([, v]) => `${v}.`)], button: 'Finish setting up', path };
+    }
+    case 'coach_live': return { subject: 'You’re live on Harbourly', lines: ['Gamers can now find your profile and book you. We’ll email you as soon as someone does.', `Keep your hours up to date, because anyone can book a free hour at least ${inWords(LIMITS.earliestBooking)} ahead.`], button: 'View your profile', path };
     case 'application_closed': return { subject: 'Your coach application was closed', lines: ['The team has looked at your application, and you can’t coach on Harbourly. You can’t apply again. You can still book sessions as a gamer.', `If you think this is a mistake, write to ${SUPPORT_EMAIL}.`] };
   }
   if (!b) return null;

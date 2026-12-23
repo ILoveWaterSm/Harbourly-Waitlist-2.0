@@ -45,3 +45,6 @@ create table standin.payouts (id uuid primary key, account text not null, amount
 
 -- What the stand-in for Supabase Storage keeps (src/lib/services/files.standin.ts).
 create table standin.files (path text primary key, mime text not null, body bytea not null, stored_at timestamptz not null default now());
+
+-- Coaches' accounts with the pretend Stripe and Xendit (src/lib/services/payout-accounts.standin.ts). `state` is changed on /test-payout.
+create table standin.payout_accounts (id text primary key, coach uuid not null unique, email text not null, country text not null, state text not null default 'unfinished', done_url text);

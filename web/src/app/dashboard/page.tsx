@@ -7,6 +7,7 @@ import { Avatar } from '@/components/Person';
 import { Retry } from '@/components/Retry';
 import { Shell } from '@/components/Shell';
 import { TimeLeft } from '@/components/TimeLeft';
+import { imageUrl } from '@/lib/images';
 import type { Problem } from '@/lib/dashboard';
 import { sessionPath, type Row } from '@/lib/sessions';
 import { formatClock, formatTime, formatToday, greeting, inWords, joinOpensAt, LIMITS, zoneName } from '@/lib/time';
@@ -24,7 +25,7 @@ export default async function DashboardPage() {
     <Shell viewer={viewer}>
       <div className={s.page}>
         <div className={s.banner}>
-          <Avatar name={viewer.username} src={viewer.avatar} size={56} />
+          <Avatar name={viewer.username} src={imageUrl(viewer.avatar)} size={56} />
           <div><h1>{greeting(now, viewer.zone)}, {viewer.username}</h1><p>{formatToday(now, viewer.zone)}</p></div>
           <ButtonLink look="secondary" href="/coaches">Browse coaches</ButtonLink>
         </div>

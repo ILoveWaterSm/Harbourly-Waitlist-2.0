@@ -15,15 +15,16 @@ export type Files = {
   /** A web address that shows the file for a minute, or saves it under `saveAs`. */
   link(path: string, saveAs?: string): Promise<string>;
 };
-const BUCKET = 'evidence';
+/** `evidence` is private: only our secret key opens it. `images` is public, and holds only what passed the image check. */
+export type Bucket = 'evidence' | 'images';
 
-/** Supabase Storage. The bucket is private and has no access rules, so only our secret key can open it. */
-export function files(): Files {
-  const { SUPABASE_URL: url, SUPABASE_SECRET_KEY: key } = process.env;
-  return pick('Supabase Storage', { SUPABASE_URL: url, SUPABASE_SECRET_KEY: key }, () => supabaseFiles(url!, key!), standInFiles);
+/** Supabase Storage. Neither bucket has access rules, so only our secret key can write. */
+export function files(bucket: Bucket = 'evidence'): Files {
+  const { SUPABASE_URL: url, SUPABASE_SECRET_KEY: key, NEXT_PUBLIC_IMAGES_URL: shown } = process.env;
+  return pick('Supabase Storage', { SUPABASE_URL: url, SUPABASE_SECRET_KEY: key, ...(bucket === 'images' && { NEXT_PUBLIC_IMAGES_URL: shown }) }, () => supabaseFiles(url!, key!, bucket), () => standInFiles(bucket));
 }
-export function supabaseFiles(url: string, key: string): Files {
-  const bucket = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }).storage.from(BUCKET);
+export function supabaseFiles(url: string, key: string, name: Bucket = 'evidence'): Files {
+  const bucket = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }).storage.from(name);
   const got = <T>({ data, error }: { data: T | null; error: Error | null }): T => { if (error || data === null) throw error ?? new Error('Storage gave no answer'); return data; };
   return {
     door: async (path) => got(await bucket.createSignedUploadUrl(path)).signedUrl,

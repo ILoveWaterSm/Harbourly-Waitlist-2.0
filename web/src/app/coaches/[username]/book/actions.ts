@@ -5,6 +5,7 @@ import type { FormState } from '@/app/(account)/actions';
 import { holdTime } from '@/lib/bookings';
 import { db } from '@/lib/db';
 import { allowed } from '@/lib/limits';
+import { goLive } from '@/lib/payouts';
 import { textCode, tryCode } from '@/lib/phone-check';
 import { safely } from '@/lib/safely';
 import { requireViewer } from '@/lib/viewer';
@@ -45,6 +46,7 @@ export async function checkPhoneCode(code: string): Promise<{ error?: string }> 
     const who = await unproven('/coaches'), error = who && await tryCode(who.id, who.phone, code);
     if (error) return { error };
     if (who) await db()`update accounts set phone_verified_at = now() where id = ${who.id} and phone = ${who.phone}`;
+    if (who) await goLive(who.id);      // for a coach, it may have been the last thing left
     refresh();
     return {};
   });

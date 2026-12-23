@@ -32,6 +32,9 @@ export function showPhone(phone: string, dialCodes: string[]) {
   return dial ? `${dial} ${phone.slice(dial.length).replace(/(\d{4})(?=\d)/g, '$1 ')}` : phone;
 }
 
+/** As it reads after "in". */
+export const inCountry = (name: string) => (name === 'Philippines' ? 'the Philippines' : name);
+
 export const USERNAME_HINT = '3 to 20 letters, numbers, dots or underscores. Shown on your reviews and to coaches you book.';
 const RESERVED = /^(harbourly|admin|administrator|support|help|staff|team|moderator|mod|official|system|root|security|payments)([._]?(harbourly|team|support|staff|official))?$/;
 export function readUsername(value: unknown): { username: string } | { problem: string } {

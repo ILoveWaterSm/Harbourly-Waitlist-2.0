@@ -6,6 +6,7 @@ import { Blank } from '@/components/Notice';
 import { Shell } from '@/components/Shell';
 import { canCoachFrom, getApplication } from '@/lib/apply';
 import { COMMISSION, percent } from '@/lib/money';
+import { inCountry } from '@/lib/people';
 import { inWords, LIMITS } from '@/lib/time';
 import { requireViewer } from '@/lib/viewer';
 import { Act } from '../../sessions/forms';
@@ -20,7 +21,7 @@ export default async function Apply() {
   if (!home.open) return (
     <Shell viewer={viewer}>
       <h1>Become a coach</h1>
-      <Blank mascot title={`Coaching isn’t available in ${home.country} yet.`} action={<ButtonLink href="/coaches">Browse coaches</ButtonLink>}>You can still book sessions as a gamer.</Blank>
+      <Blank mascot title={`Coaching isn’t available in ${inCountry(home.country)} yet.`} action={<ButtonLink href="/coaches">Browse coaches</ButtonLink>}>You can still book sessions as a gamer.</Blank>
     </Shell>
   );
   return (
@@ -42,7 +43,7 @@ export default async function Apply() {
           <ul className={s.needs}>
             <li><b>Proof of your rank</b>Screenshots from the game, for each game you want to coach.</li>
             <li><b>A government ID</b>Checked by our payment partner when you set up payouts, not now.</li>
-            <li><b>A bank account in {home.country}</b>In your own name. This is where you’re paid.</li>
+            <li><b>A bank account in {inCountry(home.country)}</b>In your own name. This is where you’re paid.</li>
           </ul>
         </Card>
       </div>

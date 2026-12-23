@@ -113,9 +113,10 @@ function toolkit(problems, contexts) {
 const wanted = process.argv.slice(2).filter((a) => a !== '--');
 const names = readdirSync('e2e/flows').map((f) => f.replace('.mjs', '')).filter((n) => !wanted.length || wanted.includes(n));
 // Every step stands on its own, so steps from all flows share the workers.
-let failed = 0; const queue = [];
-for (const name of names) for (const [step, fn] of Object.entries((await import(`./flows/${name}.mjs`)).default)) queue.push([name, step, fn]);
-await Promise.all(Array.from({ length: Math.max(4, Math.min(8, cpus().length + 3)) }, async () => {
+// Those in a flow's `last` change what everyone sees, such as a new coach in the list, so they wait until the others are done.
+let failed = 0; const rounds = [[], []];
+for (const name of names) { const flow = await import(`./flows/${name}.mjs`); [flow.default, flow.last ?? {}].forEach((steps, i) => rounds[i].push(...Object.entries(steps).map(([step, fn]) => [name, step, fn]))); }
+for (const queue of rounds) await Promise.all(Array.from({ length: Math.max(4, Math.min(8, cpus().length + 3)) }, async () => {
   for (let next; (next = queue.shift()); ) {
     const [name, step, fn] = next, began = Date.now(), problems = [], contexts = []; let err;
     try { await fn(toolkit(problems, contexts)); } catch (e) { err = e; }

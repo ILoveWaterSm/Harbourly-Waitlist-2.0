@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { imageUrl } from '@/lib/images';
 import type { Viewer } from '@/lib/viewer';
 import { ButtonLink } from './Button';
 import { Icon } from './Icon';
@@ -26,12 +27,12 @@ export function Shell({ viewer, focus, action, narrow, leave, children }: { view
         {viewer ? (
           <div className={s.right}>
             <Link className={s.user} href="/account" aria-label={`${viewer.username}, account settings`}>
-              <Avatar name={viewer.username} src={viewer.avatar} size={36} />{viewer.username}
+              <Avatar name={viewer.username} src={imageUrl(viewer.avatar)} size={36} />{viewer.username}
             </Link>
             <form className={s.wide} action="/logout" method="post"><button className={s.signOut}>Sign out</button></form>
             <MobileMenu>
               <Link className={s.menuUser} href="/account">
-                <Avatar name={viewer.username} src={viewer.avatar} />
+                <Avatar name={viewer.username} src={imageUrl(viewer.avatar)} />
                 <span><b>{viewer.username}</b><small>Account settings</small></span>
               </Link>
               <Nav coach={viewer.coach} />

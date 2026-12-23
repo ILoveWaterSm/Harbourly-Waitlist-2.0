@@ -1,6 +1,6 @@
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { newcomer } from '../test/coach';
+import { goodbye, newcomer } from '../test/coach';
 import { hasChanged, asSent, problemsIn, readLink, REJECTIONS, type Rejection } from './application';
 import { addGame, canCoachFrom, getApplication, removeGame, removeProof, saveDraft, startApplication, submitApplication } from './apply';
 import { db, readAs } from './db';
@@ -11,7 +11,7 @@ import { DAY, LIMITS } from './time';
 import { dropUnused, finishUpload, openFile, startUpload } from './uploads';
 
 beforeAll(() => { process.env.TEST_LOGIN = '1'; });
-afterAll(() => db().end());
+afterAll(async () => { await goodbye(); await db().end(); });
 const sql = () => db();
 const team = async (fn: string, ...args: unknown[]) => Object.values((await sql().unsafe(`select team.${fn}(${args.map((_, i) => `$${i + 1}`).join()})`, args as never[]))[0]!)[0] as string;
 const picture = () => sharp({ create: { width: 60, height: 40, channels: 3, background: '#2d6' } }).png().toBuffer();

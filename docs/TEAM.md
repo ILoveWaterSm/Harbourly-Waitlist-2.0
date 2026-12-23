@@ -19,7 +19,7 @@ select team.not_eligible ('USERNAME');                                          
 
 - The reasons are `rank_not_shown`, `proof_unclear`, `rank_too_low`, `link`, `story` and `other`. The note is optional, except with `other`, and **they read it**.
 - They have to change the part you pointed at before they can send it again. From the third rejection on, they also wait 14 days.
-- Once approved they finish setting up and go live by themselves. You don't need to do anything.
+- Once approved they finish setting up and go live automatically. You don't need to do anything.
 - Nobody is told of a new application yet, so look every day.
 
 ## Reports

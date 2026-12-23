@@ -1,8 +1,10 @@
 import 'server-only';
-import sharp from 'sharp';
+import sharp, { type ResizeOptions } from 'sharp';
 import { db, readAs, type Tx } from './db';
-import { FILE_TYPES, fileProblem, LARGEST, LARGEST_FILE, MOST_FILES, TYPES, type Kind } from './evidence';
+import { FILE_TYPES, fileProblem, isPublic, LARGEST, LARGEST_FILE, MOST_FILES, SMALLEST, TYPES, type Kind, type Public } from './evidence';
+import { soon } from './outbox';
 import { files } from './services/files';
+import { moderation } from './services/moderation';
 import { DAY, HOUR } from './time';
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -15,8 +17,10 @@ const KEPT_PIXELS = 16_000_000;
 /** The browser's address for a file works for two hours, so something can still land there after we've looked. */
 const DOOR_SHUT = 3 * HOUR;
 const raw = (id: string) => `raw/${id}`;
+/** Where a public picture is, in the public bucket. */
+const shown = (kind: Public, id: string) => `${kind}/${id}.webp`;
 
-/** What someone wants to add: evidence for a report, or a screenshot that proves the rank of one of their games. */
+/** What someone wants to add: evidence for a report, a screenshot that proves the rank of one of their games, or a picture for their profile. */
 export type Want = { kind: Kind; name: string; type: string; bytes: number; game?: string };
 
 /** The game a proof is for, while its application can still be changed. Locks the application, so nothing lands in one that has been sent. */
@@ -29,6 +33,7 @@ export async function startUpload(who: string, { kind, name, type, bytes, game }
   const problem = fileProblem(name, type, bytes, kind);
   if (problem) return { problem };
   if (kind === 'rank_proof' && !await db().begin((tx) => proving(tx, who, game))) return { problem: CLOSED };
+  if ((kind === 'banner' || kind === 'showcase') && !(await db()`select from coaches where id = ${who} and status in ('approved', 'live')`).length) return { problem: NOT_NOW };
   const id = crypto.randomUUID(), url = await files().door(raw(id));
   await db()`insert into uploads (id, owner_id, kind, path, mime, bytes, file_name, check_status, coach_game_id) values (${id}, ${who}, ${kind}, ${raw(id)}, ${type}, ${bytes}, ${name}, 'private', ${game ?? null})`;
   return { id, url };
@@ -46,6 +51,7 @@ export async function finishUpload(who: string, id: string): Promise<string | nu
   const store = files(), size = await store.size(raw(id)), no = async (why: string) => { await store.remove([raw(id)]); return why; };   // its row goes with the unused ones
   if (size === null) return `${u.name} didn’t arrive. Add it again.`;
   if (size > LARGEST[u.kind]) return no(fileProblem(u.name, u.mime, size, u.kind)!);
+  if (isPublic(u.kind)) return publish(who, id, { kind: u.kind, name: u.name }, store);
   const clean = await inTurn(async () => cleaned(await store.read(raw(id))));
   if (!clean || !TYPES[u.kind][clean.mime]) return no(`We couldn’t open ${u.name}. Save it again as a ${u.kind === 'evidence' ? 'JPG, PNG or PDF' : 'JPG or PNG'}, then add it.`);
   const path = `checked/${id}.${FILE_TYPES[clean.mime]}`;
@@ -63,6 +69,77 @@ export async function finishUpload(who: string, id: string): Promise<string | nu
   await store.remove(problem ? [raw(id), path] : [raw(id)]);
   return problem;
 }
+
+/** The sizes they're kept at: a square for a photo, wide enough for a big screen for a banner, and a showcase image whole. */
+const KEPT: Record<Public, ResizeOptions> = {
+  avatar: { width: 512, height: 512, fit: 'cover' }, banner: { width: 2400, height: 2400, fit: 'inside', withoutEnlargement: true }, showcase: { width: 2000, height: 2000, fit: 'inside', withoutEnlargement: true },
+};
+/** A picture other people will see: drawn again at its size, checked automatically, and only then shown. What it replaces stays until that moment. */
+async function publish(who: string, id: string, { kind, name }: { kind: Public; name: string }, store: ReturnType<typeof files>): Promise<string | null> {
+  const thing = kind === 'avatar' ? 'photo' : 'image', [w, h] = SMALLEST[kind], done = async (why: string | null) => { await store.remove([raw(id)]); return why; };
+  const made = await inTurn(async () => {
+    try {
+      const body = await store.read(raw(id)), { format, autoOrient: { width, height } } = await sharp(body, { limitInputPixels: MOST_PIXELS }).metadata();
+      if (format !== 'jpeg' && format !== 'png' && format !== 'webp') return 'unreadable';
+      if (width < w || height < h) return 'small';
+      // See-through parts are filled in, so nothing can hide in them. What is checked is what is shown.
+      const kept = await sharp(body, { limitInputPixels: MOST_PIXELS }).autoOrient().flatten({ background: '#030b17' }).resize(KEPT[kind]).webp({ quality: 86 }).toBuffer();
+      return { kept, look: await sharp(kept).jpeg({ quality: 90 }).toBuffer() };
+    } catch (e) { console.error('Picture not opened', e); return 'unreadable'; }
+  });
+  if (made === 'unreadable') return done(`We couldn’t open ${name}. Save it again as a JPG or PNG, then add it.`);
+  if (made === 'small') return done(kind === 'avatar' ? `${name} is too small. Your photo needs to be at least ${w} by ${h} pixels.` : `${name} is too small. Your banner needs to be at least ${w} pixels wide.`);
+  let fine: boolean;
+  try { fine = await moderation().image(made.look); } catch (e) { console.error('Image check failed', e); return done(`We couldn’t check ${name} just now. Try again in a few minutes.`); }
+  if (!fine) return done(`This ${thing} can’t be ${kind === 'avatar' ? 'used' : 'shown'} on Harbourly. Choose a different one.`);
+  const path = shown(kind, id);
+  await files('images').write(path, made.kept, 'image/webp');
+  const r = await db().begin(async (tx) => {
+    const old = await holding(tx, who, kind);
+    if (!old) return { why: NOT_NOW };
+    const [row] = await tx`update uploads set path = ${path}, mime = 'image/webp', bytes = ${made.kept.length}, check_status = 'passed', ready_at = now() where id = ${id} and ready_at is null and check_status <> 'refused' returning id`;
+    if (!row) return {};
+    if (kind === 'avatar') await tx`update accounts set avatar_path = ${path} where id = ${who}`;
+    else if (kind === 'banner') await tx`update coaches set banner_path = ${path} where id = ${who}`;
+    else {
+      const [has] = await tx<{ n: number }[]>`select count(*)::int as n from showcase where coach_id = ${who}`;
+      if (has!.n >= MOST_FILES) { await detach(tx, who, tx`id = ${id}`); return { why: `Your showcase can have up to ${MOST_FILES} images.`, gone: path }; }
+      await tx`insert into showcase (coach_id, position, upload_id) values (${who}, ${has!.n + 1}, ${id})`;
+    }
+    return { gone: await letGo(tx, who, kind === 'showcase' ? null : old.path) };
+  }) as { why?: string; gone?: string | null };
+  tidyUp(r.gone);
+  return done(r.why ?? null);
+}
+const NOT_NOW = 'You can’t change your profile right now. Open your Coach dashboard to see how it stands.';
+/** Locks what a picture belongs to, and gives back the one there now. Null if it can't be changed. Anyone may have a photo; the rest is for coaches who are in. */
+async function holding(tx: Tx, who: string, kind: Public) {
+  const [row] = kind === 'avatar' ? await tx<{ path: string | null }[]>`select avatar_path as path from accounts where id = ${who} for update`
+    : await tx<{ path: string | null }[]>`select banner_path as path from coaches where id = ${who} and status in ('approved', 'live') for update`;
+  return row ?? null;
+}
+const letGo = async (tx: Tx, who: string, path: string | null) => { if (path) await detach(tx, who, tx`path = ${path}`); return path; };
+/** Takes a picture off the public web now. If that fails, the timed job does it with the unused ones. */
+const tidyUp = (path: string | null | undefined) => { if (path && !path.startsWith('/')) soon(() => files('images').remove([path])); };
+
+/** Takes down a photo or banner, or one showcase image by its upload. */
+export async function removePicture(who: string, kind: Public, id?: string) {
+  const gone = await db().begin(async (tx) => {
+    const now = await holding(tx, who, kind);
+    if (!now) return null;
+    if (kind === 'avatar') await tx`update accounts set avatar_path = null where id = ${who}`;
+    else if (kind === 'banner') await tx`update coaches set banner_path = null where id = ${who}`;
+    else {
+      const [s] = await tx<{ position: number; path: string }[]>`delete from showcase s using uploads u where u.id = s.upload_id and s.coach_id = ${who} and s.upload_id = ${id && UUID.test(id) ? id : null} returning s.position, u.path`;
+      if (!s) return null;
+      await tx`update showcase set position = position - 1 where coach_id = ${who} and position > ${s.position}`;
+      return letGo(tx, who, s.path);
+    }
+    return letGo(tx, who, now.path);
+  }) as string | null;
+  tidyUp(gone);
+}
+
 const CLOSED = 'Your application can’t be changed right now. Open it again to see how it stands.';
 
 /** Lets go of files at once: nothing shows them any more. The timed job deletes them once nothing new can land at their address. */
@@ -108,10 +185,15 @@ export async function attach(tx: Tx, who: string, report: string, side: 'gamer' 
 
 /** For the timed job: files that were never finished, never used or let go of, and whatever was put at a used one's address after we'd looked. */
 export async function dropUnused() {
-  const sql = db(), old = await sql<{ id: string; path: string }[]>`
-    select id, path from uploads u where created_at < now() - ${UNUSED} * interval '1 millisecond' and check_status <> 'passed' and (ready_at is null or kind = 'evidence')
+  const sql = db(), old = await sql<{ id: string; path: string; kind: Kind }[]>`
+    select id, path, kind from uploads u where created_at < now() - ${UNUSED} * interval '1 millisecond' and check_status <> 'passed' and (ready_at is null or kind = 'evidence')
       and not exists (select from dispute_files f where f.upload_id = u.id) limit 50`;
-  if (old.length) { await files().remove(old.flatMap((u) => [u.path, raw(u.id)])); await sql`delete from uploads where id = any(${old.map((u) => u.id)})`; }
+  if (old.length) {
+    await files().remove(old.flatMap((u) => [u.path, raw(u.id)]));
+    const seen = old.flatMap((u) => (isPublic(u.kind) ? [shown(u.kind, u.id)] : []));
+    if (seen.length) await files('images').remove(seen);
+    await sql`delete from uploads where id = any(${old.map((u) => u.id)})`;
+  }
   const late = await sql<{ id: string }[]>`select id from uploads where ready_at is not null and swept_at is null and created_at < now() - ${DOOR_SHUT} * interval '1 millisecond' limit 50`;
   if (late.length) { await files().remove(late.map((u) => raw(u.id))); await sql`update uploads set swept_at = now() where id = any(${late.map((u) => u.id)})`; }
 }

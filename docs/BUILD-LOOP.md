@@ -90,7 +90,7 @@ Stage 7, after the session
 
 Stage 8, become a coach
 - [x] Application, draft, submit, reject, resubmit, wait, not eligible
-- [ ] Payout setup, image check, profile setup, going live
+- [x] Payout setup, image check, profile setup, going live
 - [ ] Coach dashboard before going live; independent review
 
 Stage 9, run a profile
