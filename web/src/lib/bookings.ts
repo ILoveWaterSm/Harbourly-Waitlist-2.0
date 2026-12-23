@@ -1,4 +1,5 @@
 import 'server-only';
+import type { Sql } from 'postgres';
 import { getCoaches, getHours } from './coaches';
 import { db, readAs, type Tx } from './db';
 import { charge, COMMISSION } from './money';
@@ -18,7 +19,7 @@ export async function getOwnBooking(gamerId: string, id: string): Promise<Bookin
   if (!UUID.test(id)) return null;
   const [row] = await readAs(gamerId, (tx) => tx<Booking[]>`
     select b.id, b.status, b.starts_at as "startsAt", b.hold_expires_at as "holdEnds", b.game_id as "gameId", g.name as game, b.currency,
-           b.price, b.platform_fee as fee, b.total, p.coach_name as coach, p.coach_username as "coachUsername", p.coach_avatar as "coachAvatar",
+           b.price, p.platform_fee as fee, p.total, p.coach_name as coach, p.coach_username as "coachUsername", p.coach_avatar as "coachAvatar",
            p.coach_provider as provider, p.payment
     from bookings b join games g on g.id = b.game_id join booking_people p on p.booking_id = b.id where b.id = ${id} and b.gamer_id = ${gamerId}`);
   return row ?? null;
@@ -43,35 +44,42 @@ export async function holdTime(gamerId: string, username: string, gameId: string
   if (!(await sql`select 1 from accounts where id = ${gamerId} and phone_verified_at is not null and suspended_at is null`).length) return { problem: 'phone' };
 
   type Mine = { id: string; same: boolean; hour: boolean };
-  const mine = () => sql<Mine[]>`
+  const mine = (from: Sql | Tx = sql) => from<Mine[]>`
     select id, coach_id = ${coach.id} and starts_at = ${start} as hour, coach_id = ${coach.id} and starts_at = ${start} and game_id = ${gameId} and hold_expires_at > now() as same
     from bookings where gamer_id = ${gamerId} and status = 'pending_payment'`;
   const before = await mine(), again = before.find((b) => b.same);
   if (again) return { booking: again.id };
-  // Gone, unless it went to this same person: the button pressed twice.
-  const gone = async (): Promise<Held> => { const twice = (await mine()).find((b) => b.same); return twice ? { booking: twice.id } : { problem: 'taken' }; };
-  for (const b of before) if (b.hour && await letGo(b.id) === 'finishing') return { booking: b.id };
+  // Checked before anything is let go, as if the hour itself were free. Whether it is, the database decides below.
+  const { weekly, taken } = (await getHours(null, [coach.id])).get(coach.id)!;
+  const others = taken.filter((t) => t.getTime() !== start.getTime());
+  if (!freeTimes(weekly, coach.zone, others).some((t) => t.getTime() === start.getTime())) return { problem: 'gone' };
+
+  // The same hour for another game. If it has just been paid for, that's the booking they have.
+  for (const b of before) if (b.hour && await letGo(b.id) !== 'released') return { booking: b.id };
   // Someone else's hold on this hour that has run out but hasn't been tidied away yet.
   for (const b of await sql<{ id: string }[]>`
     select b.id from bookings b join taken_hours t on t.booking_id = b.id
     where t.coach_id = ${coach.id} and t.starts_at = ${start} and b.status = 'pending_payment' and b.hold_expires_at <= now()`) await runOut(b.id);
 
-  const { weekly, taken } = (await getHours(null, [coach.id])).get(coach.id)!;
-  if (taken.some((t) => t.getTime() === start.getTime())) return gone();
-  if (!freeTimes(weekly, coach.zone, taken).some((t) => t.getTime() === start.getTime())) return { problem: 'gone' };
   const { price, fee } = charge(listing.price);
-  let booking: string;
+  let booking: string, old: Mine[];
   try {
-    const [row] = await sql<{ id: string }[]>`
-      insert into bookings (coach_id, gamer_id, game_id, starts_at, currency, price, platform_fee, commission_rate, hold_expires_at)
-      values (${coach.id}, ${gamerId}, ${gameId}, ${start}, ${coach.currency}, ${price}, ${fee}, ${COMMISSION}, now() + ${LIMITS.hold} * interval '1 millisecond') returning id`;
-    booking = row!.id;
+    [booking, old] = await sql.begin(async (tx): Promise<[string, Mine[]]> => {
+      // One at a time for each gamer, so everyone who asks at once sees, and lets go of, what the one before them held.
+      await tx`select pg_advisory_xact_lock(hashtextextended(${gamerId}, 0))`;
+      const now = await mine(tx), twice = now.find((b) => b.same);
+      if (twice) return [twice.id, []];                                      // the button pressed twice
+      const [row] = await tx<{ id: string }[]>`
+        insert into bookings (coach_id, gamer_id, game_id, starts_at, currency, price, platform_fee, commission_rate, hold_expires_at)
+        values (${coach.id}, ${gamerId}, ${gameId}, ${start}, ${coach.currency}, ${price}, ${fee}, ${COMMISSION}, now() + ${LIMITS.hold} * interval '1 millisecond') returning id`;
+      return [row!.id, now];
+    }) as [string, Mine[]];
   } catch (e) {
     if ((e as { constraint_name?: string }).constraint_name !== 'taken_hours_pkey') throw e;
-    return gone();
+    return { problem: 'taken' };
   }
   // The new time is safe, so a hitch while letting go of an old one shouldn't stop them. It runs out by itself.
-  for (const b of before) if (!b.hour) await letGo(b.id).catch((e: unknown) => console.error('Old hold not let go', e));
+  for (const b of old) await letGo(b.id).catch((e: unknown) => console.error('Old hold not let go', e));
   return { booking };
 }
 
@@ -81,56 +89,79 @@ export const letGo = (id: string) => release(id, false);
 /** The 30 minutes are over. Does nothing while they aren't, so it is safe to call at any time. */
 export const runOut = (id: string) => release(id, true);
 
-/** Frees the hour, but only once its payment page is shut: 'finishing' means money is already on its way, so the time stays theirs. */
-function release(id: string, ranOut: boolean): Promise<Released> {
-  return db().begin(async (tx): Promise<Released> => {
-    const [b] = await tx<{ status: string; gamer: string; over: boolean; username: string; game: string }[]>`
+/**
+ * Frees the hour, but only once its payment page is shut. 'finishing' means money is on its way, so the time stays theirs. If it
+ * turns out to be paid already, that is acted on here, so a message that never arrives can't leave anyone charged and not booked.
+ * The provider is asked before the booking is locked: a slow provider must not hold up the database.
+ */
+async function release(id: string, ranOut: boolean): Promise<Released> {
+  const find = async (from: Sql | Tx, lock: boolean) => {
+    const [b] = await from<{ status: string; gamer: string; over: boolean; username: string; game: string }[]>`
       select b.status, b.gamer_id as gamer, b.hold_expires_at <= now() as over, b.game_id as game, (select username from accounts where id = b.coach_id) as username
-      from bookings b where b.id = ${id} for update of b`;
-    if (b?.status !== 'pending_payment') return b?.status === 'expired' ? 'released' : 'kept';
-    if (ranOut && !b.over) return 'kept';
-    const [open] = await tx<{ provider: Payments['name']; ref: string | null }[]>`select provider, provider_ref as ref from payments where booking_id = ${id} and status = 'open'`;
-    if (open?.ref && await paymentsNamed(open.provider).close(open.ref) === 'finishing') return 'finishing';
+      from bookings b where b.id = ${id} ${lock ? from`for update of b` : from``}`;
+    const [open] = await from<{ provider: Payments['name']; ref: string | null }[]>`select provider, provider_ref as ref from payments where booking_id = ${id} and status = 'open'`;
+    const done: Released | null = b?.status !== 'pending_payment' ? (b?.status === 'expired' ? 'released' : 'kept') : ranOut && !b.over ? 'kept' : null;
+    return { b: b!, open, done };
+  };
+  const { open, done } = await find(db(), false);
+  if (done) return done;
+  if (open?.ref) {
+    const page = await paymentsNamed(open.provider).close(open.ref);
+    if (page === 'finishing') {
+      await db()`update bookings set payment_finishing = true where id = ${id} and status = 'pending_payment' and not payment_finishing`;
+      return 'finishing';
+    }
+    if (page !== 'closed') await takeMessage(open.provider, page);
+  }
+  const freed = await db().begin(async (tx): Promise<Released | null> => {
+    const now = await find(tx, true);
+    if (now.done) return now.done;
+    if (now.open?.ref && now.open.ref !== open?.ref) return null;            // a page was opened meanwhile: shut that one first
     await tx`update payments set status = 'expired' where booking_id = ${id} and status = 'open'`;
-    await tx`update bookings set status = 'expired' where id = ${id}`;
-    if (ranOut) await putEmail(tx, `hold_ended:${id}`, b.gamer, 'hold_ended', { booking: id, path: `/coaches/${b.username}/book?game=${b.game}` });
+    await tx`update bookings set status = 'expired', payment_finishing = false where id = ${id}`;
+    if (ranOut) await putEmail(tx, `hold_ended:${id}`, now.b.gamer, 'hold_ended', { booking: id, path: `/coaches/${now.b.username}/book?game=${now.b.game}` });
     return 'released';
-  }) as Promise<Released>;
+  }) as Released | null;
+  return freed ?? release(id, ranOut);
 }
-/** Tidies away every hold that has run out. For the timed job (Stage 5). One that fails doesn't stop the rest. */
+/** Tidies away every hold that has run out. For the timed job (Stage 5). In no order, so ones that keep failing can't block the rest. */
 export async function runOutAll() {
-  for (const { id } of await db()<{ id: string }[]>`select id from bookings where status = 'pending_payment' and hold_expires_at <= now() order by hold_expires_at limit 100`)
+  for (const { id } of await db()<{ id: string }[]>`select id from bookings where status = 'pending_payment' and hold_expires_at <= now() order by random() limit 100`)
     await runOut(id).catch((e: unknown) => console.error(`Hold ${id} not released`, e));
 }
 
 /** The provider's page for paying for a held booking. Asking again gives the same page, so a booking can't be paid for twice. Null once the hold is over. */
 export async function startPayment(gamerId: string, id: string): Promise<string | null> {
   if (!UUID.test(id)) return null;
-  // Written down first, on its own, so a payment is never made that we have no record of.
-  const booking = await getOwnBooking(gamerId, id);
+  const booking = await getOwnBooking(gamerId, id), sql = db();
   if (booking?.status !== 'pending_payment' || booking.holdEnds <= new Date()) return null;
-  const service = paymentsFor(booking.provider), site = siteUrl();
-  await db()`insert into payments (booking_id, provider, amount, currency) values (${id}, ${service.name}, ${booking.total}, ${booking.currency})
+  const site = siteUrl();
+  // Written down first, on its own, so a payment is never made that we have no record of.
+  await sql`insert into payments (booking_id, provider, amount, currency) values (${id}, ${paymentsFor(booking.provider).name}, ${booking.total}, ${booking.currency})
     on conflict (booking_id) where status = 'open' do nothing`;
-  return db().begin(async (tx) => {
-    const [b] = await tx<{ live: boolean; email: string }[]>`
-      select b.status = 'pending_payment' and b.hold_expires_at > now() as live, (select email from auth.users where id = b.gamer_id) as email from bookings b where b.id = ${id} for update of b`;
-    const [p] = await tx<{ id: string; provider: Payments['name']; url: string | null }[]>`select id, provider, checkout_url as url from payments where booking_id = ${id} and status = 'open'`;
-    if (!b?.live || !p) return null;
-    if (p.url) return p.url;
-    const back = `${site}/checkout/${id}/return`;
-    const page = await paymentsNamed(p.provider).open({
-      id: p.id, amount: booking.total, currency: booking.currency, title: `One-hour ${booking.game} session with ${booking.coach}`,
-      email: b.email, until: booking.holdEnds, doneUrl: back, stoppedUrl: `${back}?stopped=1`,
-    });
-    await tx`update payments set provider_ref = ${page.ref}, checkout_url = ${page.url} where id = ${p.id}`;
-    return page.url;
-  }) as Promise<string | null>;
+  const [p] = await sql<{ id: string; provider: Payments['name']; url: string | null; email: string }[]>`
+    select p.id, p.provider, p.checkout_url as url, (select email from auth.users where id = ${gamerId}) as email from payments p where p.booking_id = ${id} and p.status = 'open'`;
+  if (!p) return null;
+  if (p.url) return p.url;
+  const service = paymentsNamed(p.provider), back = `${site}/checkout/${id}/return`;
+  const page = await service.open({
+    id: p.id, amount: booking.total, currency: booking.currency, title: `One-hour ${booking.game} session with ${booking.coach}`,
+    email: p.email, until: booking.holdEnds, doneUrl: back, stoppedUrl: `${back}?stopped=1`,
+  });
+  // Nobody has the new page's address yet. It counts only if the time is still held and no other tab got here first.
+  const url = await sql.begin(async (tx) => {
+    const [b] = await tx<{ live: boolean }[]>`select status = 'pending_payment' and hold_expires_at > now() as live from bookings where id = ${id} for update`;
+    if (!b?.live) return null;
+    await tx`update payments set provider_ref = ${page.ref}, checkout_url = ${page.url} where id = ${p.id} and status = 'open' and checkout_url is null`;
+    return (await tx<{ url: string }[]>`select checkout_url as url from payments where id = ${p.id} and status = 'open'`)[0]?.url ?? null;
+  }) as string | null;
+  if (url !== page.url) await service.close(page.ref).catch((e: unknown) => console.error('Spare payment page not closed', e));
+  return url;
 }
 
 /**
  * Acts on a provider's message. This is the only thing that confirms a booking. Each message counts once, and if anything
- * here fails nothing is kept, so the provider sends it again.
+ * here fails nothing is kept, so the provider sends it again. `release` passes on what it hears when it asks about a page.
  */
 export function takeMessage(provider: Payments['name'], m: Message) {
   return db().begin(async (tx) => {
@@ -144,23 +175,29 @@ export function takeMessage(provider: Payments['name'], m: Message) {
     if (!b || !p) return;
     if (m.about !== 'paid') {
       if (!p.ref || p.ref === m.ref) await tx`update payments set status = ${m.about} where id = ${m.payment} and status = 'open'`;
+      await tx`update bookings set payment_finishing = false where id = ${b.id} and payment_finishing`;
       return;
     }
-    if (m.amount !== p.amount || m.currency !== p.currency) throw new Error(`Payment ${m.payment} is for ${p.amount} ${p.currency}, but ${m.amount} ${m.currency} was paid`);
     const settled = p.status === 'paid' || p.status === 'returned';
     if (settled && p.ref === m.ref) return;
-    if (settled) return giveBack(tx, b, (await tx<{ id: string }[]>`
+    if (settled) {
+      const [extra] = await tx<{ id: string }[]>`
       insert into payments (booking_id, provider, provider_ref, provider_charge, status, amount, currency, paid_at)
-      values (${b.id}, ${provider}, ${m.ref}, ${m.charge}, 'returned', ${m.amount}, ${m.currency}, now()) returning id`)[0]!.id, m);
+      values (${b.id}, ${provider}, ${m.ref}, ${m.charge}, 'returned', ${m.amount}, ${m.currency}, now()) on conflict do nothing returning id`;
+      return extra && giveBack(tx, b, extra.id, m);                           // none if this extra payment is already on its way back
+    }
 
+    // We ask for the exact amount, so this shouldn't happen. If it does, what was paid goes back instead of being stuck.
+    const right = m.amount === p.amount && m.currency === p.currency;
+    if (!right) console.error(`Payment ${m.payment} is for ${p.amount} ${p.currency}, but ${m.amount} ${m.currency} was paid. Giving it back.`);
     // Still held for them, even if the 30 minutes have just passed: the time is theirs until it's released.
-    const theirs = b.status === 'pending_payment' && b.ahead;
-    await tx`update payments set status = ${theirs ? 'paid' : 'returned'}, provider_ref = ${m.ref}, provider_charge = ${m.charge}, paid_at = now() where id = ${m.payment}`;
+    const theirs = right && b.status === 'pending_payment' && b.ahead;
+    await tx`update payments set status = ${theirs ? 'paid' : 'returned'}, provider_ref = ${m.ref}, provider_charge = ${m.charge}, amount = ${m.amount}, currency = ${m.currency}, paid_at = now() where id = ${m.payment}`;
     if (!theirs) {
-      if (b.status === 'pending_payment') await tx`update bookings set status = 'expired' where id = ${b.id}`;
+      if (b.status === 'pending_payment') await tx`update bookings set status = 'expired', payment_finishing = false where id = ${b.id}`;
       return giveBack(tx, b, m.payment, m);
     }
-    await tx`update bookings set status = 'confirmed', confirmed_at = now() where id = ${b.id}`;
+    await tx`update bookings set status = 'confirmed', payment_finishing = false, confirmed_at = now() where id = ${b.id}`;
     await putEmail(tx, `payment_received:${b.id}:gamer`, b.gamer, 'payment_received', { booking: b.id, as: 'gamer', path: `/sessions/${b.id}` });
     await putEmail(tx, `payment_received:${b.id}:coach`, b.coach, 'payment_received', { booking: b.id, as: 'coach', path: `/coach/sessions/${b.id}` });
   });

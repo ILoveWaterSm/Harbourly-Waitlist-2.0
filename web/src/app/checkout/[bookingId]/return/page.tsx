@@ -57,14 +57,15 @@ export default async function Return({ params, searchParams }: PageProps<'/check
     </Shell>
   );
 
-  if (!late && b.payment !== 'open') redirect(`/checkout/${id}${b.payment === 'failed' ? '?failed=1' : ''}`);
+  if (!late && b.payment !== 'open') redirect(`/checkout/${id}`);
+  // They came back early. That's all the address says, and they may have paid in another tab, so promise nothing about the money.
   if (!late && (await searchParams).stopped === '1') return (
     <Shell viewer={viewer} focus narrow>
       <div className={s.middle}>
-        <h1>Your payment didn’t go through</h1>
-        <p className={s.text}>You haven’t been charged. Your time with {b.coach}, <b>{when}</b>, is still held, so you can try again.</p>
+        <h1>You haven’t finished paying</h1>
+        <p className={s.text}>Your time with {b.coach}, <b>{when}</b>, is still held, so you can go back and pay. If you did pay, wait here: this page changes as soon as it’s confirmed.</p>
         <HoldClock left={b.holdEnds.getTime() - now.getTime()} soon={LIMITS.holdEndsSoon} label="Your time is held while you pay" soonLabel={`Less than ${inWords(LIMITS.holdEndsSoon)} left to pay. After that, the time is released.`} />
-        <div className={s.buttons}><ButtonLink href={`/checkout/${id}?failed=1`}>Try again</ButtonLink><ChooseAnother id={id} /></div>
+        <div className={s.buttons}><ButtonLink href={`/checkout/${id}`}>Go back and pay</ButtonLink><ChooseAnother id={id} /></div>
       </div>
       <Watch />
     </Shell>

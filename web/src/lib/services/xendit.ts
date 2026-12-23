@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { MINUTE } from '../time';
-import { BadMessage, type Payments } from './payments';
+import { BadMessage, type Message, type Payments } from './payments';
 
 /** Xendit's shortest life for a payment page is 10 minutes, so near the end it can outlast the hold. Letting go of the hold closes it. */
 const SHORTEST = 11 * MINUTE;
@@ -11,6 +11,11 @@ type Session = {
   payment_session_id: string; reference_id: string; status: 'ACTIVE' | 'COMPLETED' | 'EXPIRED' | 'CANCELED';
   amount: number; currency: string; payment_link_url?: string; payment_id?: string | null; payment_request_id?: string | null;
 };
+/** What a session means for us. Null while it can still be paid. The same id each time, so hearing it twice counts once. */
+const tell = (s: Session): Message | null => (s.status === 'ACTIVE' ? null : {
+  id: `${s.payment_session_id}:${s.status}`, about: s.status === 'COMPLETED' ? 'paid' : 'expired', payment: s.reference_id, ref: s.payment_session_id,
+  charge: s.payment_request_id ?? s.payment_id ?? null, amount: Math.round(s.amount * UNIT), currency: s.currency,
+});
 const digest = (s: string) => createHash('sha256').update(s).digest();
 
 /** Xendit Payment Sessions, hosted page (docs.xendit.co, "Create a session"). */
@@ -42,9 +47,9 @@ export function xenditPayments(key: string, webhookToken: string, base = 'https:
       const r = await call('POST', `/sessions/${encodeURIComponent(ref)}/cancel`);
       if (r.ok) return 'closed';
       if (r.code !== 'INVALID_SESSION_STATUS') throw r.failed;
-      const { status } = await look(ref);
-      if (status === 'ACTIVE') throw r.failed;
-      return status === 'COMPLETED' ? 'finishing' : 'closed';
+      const ended = tell(await look(ref));
+      if (!ended) throw r.failed;
+      return ended.about === 'paid' ? ended : 'closed';
     },
     /** Xendit proves itself with a fixed secret, not a signature over the message. So the message is only a nudge, and what counts is asked for. */
     async read(body, headers) {
@@ -52,10 +57,7 @@ export function xenditPayments(key: string, webhookToken: string, base = 'https:
       const message = JSON.parse(body) as { event?: string; data?: Partial<Session> };
       if (!message.event?.startsWith('payment_session.')) return null;
       if (!message.data?.payment_session_id) throw new Error('Xendit message without a session id');
-      const s = await look(message.data.payment_session_id);
-      const about = s.status === 'COMPLETED' ? 'paid' : s.status === 'ACTIVE' ? null : 'expired';
-      return about && { id: `${s.payment_session_id}:${s.status}`, about, payment: s.reference_id, ref: s.payment_session_id,
-        charge: s.payment_request_id ?? s.payment_id ?? null, amount: Math.round(s.amount * UNIT), currency: s.currency };
+      return tell(await look(message.data.payment_session_id));
     },
   };
 }

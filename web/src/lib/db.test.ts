@@ -73,7 +73,7 @@ describe('who can read what', () => {
   });
   it('visitors and members hold only the reads on this list', async () => {
     const everyone = ['countries', 'currencies', 'games', 'public_availability', 'public_coach_games', 'public_coaches', 'public_reviews', 'public_showcase', 'public_taken_hours'];
-    const members = ['accounts', 'availability', 'booking_people', 'bookings', 'coach_games', 'coaches', 'dispute_files', 'disputes', 'messages', 'reschedules', 'reviews', 'showcase', 'uploads'];
+    const members = ['accounts', 'availability', 'booking_people', 'coach_games', 'coaches', 'dispute_files', 'disputes', 'messages', 'reschedules', 'reviews', 'showcase', 'uploads'];
     const held = await sql`
       select r.role, c.relname as name, p.privilege_type as can
       from pg_class c cross join lateral aclexplode(coalesce(c.relacl, acldefault(case c.relkind when 'S' then 's' else 'r' end::"char", c.relowner))) p
@@ -87,7 +87,9 @@ describe('who can read what', () => {
     const list = (role: string) => held.filter((h) => h.role === role).map((h) => `${h.can} ${h.name}`).sort();
     expect(list('public')).toEqual([]);
     expect(list('anon')).toEqual(everyone.map((n) => `SELECT ${n}`).sort());
-    expect(list('authenticated')).toEqual([...everyone, ...members].map((n) => `SELECT ${n}`).sort());
+    // Bookings go column by column: never the fee, the total, or what we know about the payment.
+    const booking = (await sql`select attname from pg_attribute where attrelid = 'bookings'::regclass and attnum > 0`).map((a) => a.attname).filter((n) => !['platform_fee', 'total', 'payment_finishing'].includes(n));
+    expect(list('authenticated')).toEqual([...everyone, ...members, ...booking.map((n) => `bookings.${n}`)].map((n) => `SELECT ${n}`).sort());
   });
   it('visitors and members can run no function, and new things start closed', async () => {
     const open = () => sql`

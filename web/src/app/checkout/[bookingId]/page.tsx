@@ -15,12 +15,12 @@ import { ChooseAnother, PayButton } from './forms';
 import { loadCheckout } from './load';
 
 export const metadata: Metadata = { title: 'Review and pay' };
-export default async function Checkout({ params, searchParams }: PageProps<'/checkout/[bookingId]'>) {
+export default async function Checkout({ params }: PageProps<'/checkout/[bookingId]'>) {
   const id = (await params).bookingId, { viewer, b, late, currency } = await loadCheckout(id, `/checkout/${id}`);
   if (late || b.status === 'confirmed') redirect(`/checkout/${id}/return`);
   if (b.status === 'expired') return <Shell viewer={viewer} focus narrow><Ended b={b} zone={viewer.zone} currency={currency} /></Shell>;
 
-  const now = new Date(), failed = (await searchParams).failed === '1' || b.payment === 'failed', money = (n: number) => formatExact(n, currency);
+  const now = new Date(), failed = b.payment === 'failed', money = (n: number) => formatExact(n, currency);
   return (
     <Shell viewer={viewer} focus narrow>
       <h1>Review and pay</h1>

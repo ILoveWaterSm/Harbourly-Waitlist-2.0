@@ -69,7 +69,7 @@ Stage 4, book and pay
 - [x] Pick a slot and hold it
 - [x] Checkout summary, release, hold running out
 - [x] Payments: stand-in, Stripe, Xendit, signed messages, payment return
-- [ ] Independent review
+- [x] Independent review
 
 Stage 5, manage the booking
 - [ ] Session detail before the session, both roles; My sessions; Coach sessions
@@ -148,7 +148,9 @@ Book and pay (Stage 4). What later stages need:
 - **Refunds:** money that arrives late or twice becomes a payment with status `returned`, a pending refund row in `transfers`, and a `payment_returned` email, all in one transaction. Stage 5 sends them. A refund goes to `payments.provider_charge`, and `transfers.payment_id` says which payment it belongs to.
 - **Emails now in the outbox:** `payment_received` (`data.as` is gamer or coach; the coach's must not show the fee or total), `hold_ended`, `payment_returned`. Write them with `putEmail` from `lib/outbox.ts`.
 - `bookings.commission_rate` is fixed when the time is held. Pass it to `settle` and `payout`; don't use today's rate.
-- Read the other person's name through the `booking_people` view. Only the gamer sees `payment` there. The gamer's own booking comes from `getOwnBooking`.
+- Read the other person's name through the `booking_people` view. Only the gamer sees `payment`, `platform_fee` and `total` there. The gamer's own booking comes from `getOwnBooking`.
+- Signed-in people can't read `platform_fee`, `total` or `payment_finishing` from `bookings`, so name the columns you want; `select *` is refused. A new column on `bookings` is private until a migration grants it.
+- **Never call a provider while a booking is locked.** Ask first, then lock and check again, as `release` and `startPayment` do.
 - `/sessions/[id]` and `/coach/sessions/[id]` are linked from the confirmation page and emails, and don't exist until Stage 5.
 - Without keys, paying goes to a pretend page, `/test-pay/<ref>`, which is not found on the live site.
 - In click-throughs a gamer can hold one time only, so each step that holds a time uses its own gamer.
@@ -156,8 +158,10 @@ Book and pay (Stage 4). What later stages need:
 Choices made:
 
 - One hold per gamer at a time. Holding another time lets go of the first.
-- Before a time is let go, its payment page is closed at the provider. If the provider says a payment is already finishing, the time stays held.
-- Only the provider's verified message confirms a booking. The return page just waits for it.
+- Before a time is let go, its payment page is closed at the provider. If a payment is still going through, the time stays held. If it has been paid, the booking is confirmed there and then, so a lost message can't leave someone charged and not booked.
+- Only the provider's own word confirms a booking: its verified message, or its answer when we ask. The return page just waits.
+- A payment of the wrong amount isn't accepted: what was paid goes back and the time is released.
+- "You haven't been charged" is shown only when the provider has said so. Someone who comes back early sees "You haven't finished paying".
 - The phone check, for accounts without a checked number, is on the Pick a slot page.
 - docs.stripe.com and Xendit's docs couldn't be opened from here. Stripe was written from its own SDK's types, Xendit from search excerpts of its docs. As Xendit's exact message layout isn't confirmed, the code asks Xendit for the payment again and trusts only that answer.
 
@@ -167,7 +171,7 @@ Choices made:
   1. **Ask Stripe first whether a Singapore account can pay coaches in Malaysia.** Its cross-border payout list names Singapore but not Malaysia, and other sources disagree. If not, Malaysian coaches need another payout route.
   2. Stripe: an approved account with Connect. Turn on only payment methods that finish at once (cards, wallets, PayNow and similar). Add a webhook to `https://app.harbourly.gg/api/payments/stripe` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` and `checkout.session.expired`. Then `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` in Vercel.
   3. Xendit: an approved account with Payment Sessions. Send payment session completed and expired messages to `https://app.harbourly.gg/api/payments/xendit`. Then `XENDIT_SECRET_KEY` and `XENDIT_WEBHOOK_TOKEN` in Vercel.
-  4. Try one payment and one refused card with each provider's test keys before the live ones.
+  4. Try one payment and one refused card with each provider's test keys before the live ones. Use separate accounts or webhooks for tests and the live site.
 - **Sign-in, before the app can go live.** The real versions of sign-in and phone codes are written from the current documentation and tested only against a pretend provider. They are **untested against Supabase and Twilio** until these are done:
   1. Supabase: the migrations run on `harbourly-web` (below). In Authentication: Email provider on, "Confirm email" on, minimum password length 10, leaked password check on if the plan has it, IP address forwarding on under Rate Limits. Then `SUPABASE_URL` and a secret key (`sb_secret_...`, not the old service_role key) as `SUPABASE_SECRET_KEY` in Vercel.
   2. Google: an OAuth client in Google Cloud, with Supabase's callback address, and its ID and secret in Supabase's Google provider. Add `https://app.harbourly.gg/auth/callback` to Supabase's redirect addresses.

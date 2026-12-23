@@ -48,10 +48,12 @@ export default {
     await sql`update bookings set status = 'confirmed', confirmed_at = now() where id = ${id}`; await heading(p, 'You’re booked with Tidewalker');
   },
   'going back without paying, then trying again': async (t) => {
-    const { ok, shot, fits } = t, { p, id } = await hold(t, 'sideways', 'hanabi.vlr'); await toPay(p); const page = p.url();
-    await p.getByRole('link', { name: 'Go back without paying' }).click(); await heading(p, 'Your payment didn’t go through'); await p.getByText('is still held, so you can try again.').waitFor(); await fits(p); await shot(p, 'payment-failed');
-    await p.getByRole('link', { name: 'Try again' }).click(); await heading(p, 'Review and pay'); await p.getByText('You haven’t been charged. Try again').waitFor(); await p.getByText('Still held, so you can try again').waitFor(); await shot(p, 'checkout-failed');
-    await toPay(p); ok(p.url() === page, 'the same page to pay on, so nobody pays twice'); await p.goto(`/checkout/${id}/return?stopped=1`); await another(p).click(); await p.waitForURL('**/coaches/hanabi.vlr/book?game=valorant');
+    const { ok, shot, fits, sql } = t, { p, id } = await hold(t, 'sideways', 'hanabi.vlr'); await toPay(p); const page = p.url();
+    await p.getByRole('link', { name: 'Go back without paying' }).click(); await heading(p, 'You haven’t finished paying'); await p.getByText('is still held, so you can go back and pay.').waitFor(); ok(await p.getByText('been charged').count() === 0, 'no promise about money from an address'); await fits(p); await shot(p, 'payment-stopped');
+    await p.getByRole('link', { name: 'Go back and pay' }).click(); await heading(p, 'Review and pay'); await toPay(p); ok(p.url() === page, 'the same page to pay on, so nobody pays twice');
+    await p.goto(`/checkout/${id}?failed=1`); await heading(p, 'Review and pay'); ok(await p.getByText('been charged').count() === 0, 'nor here');
+    await sql`update payments set status = 'failed' where booking_id = ${id}`; await p.reload(); await p.getByText('You haven’t been charged. Try again').waitFor(); await p.getByText('Still held, so you can try again').waitFor(); await shot(p, 'checkout-failed');
+    await toPay(p); ok(p.url() !== page, 'a new page after a failed one'); await p.goto(`/checkout/${id}/return?stopped=1`); await another(p).click(); await p.waitForURL('**/coaches/hanabi.vlr/book?game=valorant');
   },
   'choosing another time releases this one at once': async (t) => {
     const { ok, open, shot } = t, { p, id, status } = await hold(t, 'rankedrex', 'junebug'); await toPay(p); const page = p.url(); await p.goto(`/checkout/${id}`);

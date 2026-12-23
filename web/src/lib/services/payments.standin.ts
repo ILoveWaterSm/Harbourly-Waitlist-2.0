@@ -6,6 +6,8 @@ import { standInsAllowed } from './standin';
 const sign = (body: string) => createHmac('sha256', 'harbourly-test').update(body).digest('hex');
 export type PretendPage = { ref: string; payment_id: string; amount: number; currency: string; title: string; done_url: string; stopped_url: string; status: string };
 
+const tell = (p: PretendPage): Message => ({ id: 'evt_' + p.ref, about: 'paid', payment: p.payment_id, ref: p.ref, charge: 'ch_' + p.ref, amount: p.amount, currency: p.currency });
+
 /** Pretends to be Stripe and Xendit: the page to pay on is /test-pay/<ref>, on this site. Never runs on the live site. */
 export function standInPayments(): Payments {
   if (!standInsAllowed()) throw new Error('The payment stand-in cannot run here');
@@ -18,8 +20,8 @@ export function standInPayments(): Payments {
       return { ref, url: `/test-pay/${ref}` };
     },
     async close(ref) {
-      const [row] = await sql`update standin.payments set status = case status when 'open' then 'closed' else status end where ref = ${ref} returning status`;
-      return row?.status === 'paid' ? 'finishing' : 'closed';
+      const [row] = await sql<PretendPage[]>`update standin.payments set status = case status when 'open' then 'closed' else status end where ref = ${ref} returning *`;
+      return row?.status === 'paid' ? tell(row) : row?.status === 'finishing' ? 'finishing' : 'closed';
     },
     async read(body, headers) {
       if (headers.get('x-test-signature') !== sign(body)) throw new BadMessage('Wrong signature');
@@ -33,7 +35,6 @@ export async function pretendToPay(ref: string) {
   if (!standInsAllowed()) throw new Error('The payment stand-in cannot run here');
   const [p] = await db()<PretendPage[]>`update standin.payments set status = 'paid' where ref = ${ref} and status = 'open' returning *`;
   if (!p) return null;
-  const message: Message = { id: 'evt_' + ref, about: 'paid', payment: p.payment_id, ref, charge: 'ch_' + ref, amount: p.amount, currency: p.currency };
-  const body = JSON.stringify(message);
+  const body = JSON.stringify(tell(p));
   return { doneUrl: p.done_url, body, headers: { 'x-test-signature': sign(body) } };
 }

@@ -8,8 +8,8 @@ export type Payments = {
   name: 'stripe' | 'xendit' | 'test';
   /** Opens a page to pay on. `id` is our payment's id, which comes back in every message about it. `until` is when the hold runs out. */
   open(p: { id: string; amount: number; currency: string; title: string; email: string; until: Date; doneUrl: string; stoppedUrl: string }): Promise<{ ref: string; url: string }>;
-  /** Shuts the page so it can't be paid any more. 'finishing': too late, it has been paid or is being paid. */
-  close(ref: string): Promise<'closed' | 'finishing'>;
+  /** Shuts the page so it can't be paid any more. Too late if it's being paid ('finishing') or has been: then it gives the same message the provider sends about it. */
+  close(ref: string): Promise<'closed' | 'finishing' | Message>;
   /** Reads a message sent to /api/payments/<name>. Throws BadMessage if the provider didn't send it; null if it isn't about anything we act on. */
   read(body: string, headers: Headers): Promise<Message | null>;
 };
