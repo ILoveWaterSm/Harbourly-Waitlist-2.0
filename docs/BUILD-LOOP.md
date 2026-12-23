@@ -53,7 +53,7 @@ Agreed 23 Dec 2026: the original waitlist look, without the habits that make a d
 Stage 1, foundation
 - [x] Project, tokens, components, shell, phone menu, 404 and error pages
 - [x] Database with rules and read access, seed cast, money and time rules, check command
-- [ ] Its own preview link (needs the owner: Vercel project with root folder `web`, and a database)
+- [x] Its own preview link: Vercel project `harbourly-web`, root folder `web`, connected to its Supabase database
 
 Stage 2, find a coach
 - [x] Browse coaches: filters, sorting, converted prices, next free time, load more, empty and error
@@ -86,7 +86,7 @@ Stage 7, after the session
 - [x] Confirm, auto-release, payout; reviews
 - [x] Report a problem, responses from either side, evidence, outcomes
 - [x] Team functions for refund, release and split; independent review
-- [ ] **Stop: the owner walks the whole path**
+- [x] **Stop: the owner walks the whole path** (go-ahead for Stage 8 given 23 Dec 2026)
 
 Stage 8, become a coach
 - [ ] Application, draft, submit, reject, resubmit, wait, not eligible
@@ -266,8 +266,7 @@ Choices made:
   3. Twilio: a Verify service (6 digits, SMS), an API key, the ten countries allowed under Verify geo permissions and Fraud Guard on. Then `TWILIO_VERIFY_SERVICE_SID`, `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET` in Vercel.
   4. `APP_URL=https://app.harbourly.gg` in Vercel. Never set `TEST_LOGIN` on the live site.
 
-- Preview link: a Vercel project with root folder `web`.
-- Database: the app's project is the new, empty `harbourly-web` (ref `mdfnnownwdprvtoqtelx`, Singapore), being connected outside this loop. The older `harbourly` project holds earlier data. Don't touch any Supabase project from a build session.
+- Database: the app's project is `harbourly-web` (ref `mdfnnownwdprvtoqtelx`, Singapore), with migrations 1 to 5 run and `DATABASE_URL` set in Vercel. Migrations 6 onwards go in when the live site is next updated from the working branch, which needs the owner's yes. The older `harbourly` project holds earlier data. Don't touch any Supabase project from a build session.
 
 ## Stuck
 
