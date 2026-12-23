@@ -120,6 +120,14 @@ describe('a payment problem', () => {
   });
 });
 
+describe('two payment problems', () => {
+  it('can be open at once, one each, and neither shows', async () => {
+    const id = await booked(); await confirmSession(snapking, id); expect(await file(snapking, id, 'charged_twice')).toBe('done'); expect(await file(vexa, id, 'payout_missing')).toBe('done'); expect(await file(vexa, id, 'other')).toBe('gone');
+    for (const who of [snapking, vexa]) expect(await getReports(who, id)).toHaveLength(1);
+    await expect(sql()`insert into disputes (booking_id, filed_by, about, reason, description) values (${id}, 'coach', 'payment', 'other', 'x')`).rejects.toThrow(/one_open_payment_report/);
+  });
+});
+
 describe('evidence', () => {
   it('loses its hidden details, keeps to who may see it, and works once', async () => {
     const before = await photo(); expect((await sharp(before).metadata()).exif).toBeDefined(); const id = await ready(), [u] = await sql()`select * from uploads where id = ${id}`;
@@ -132,7 +140,7 @@ describe('evidence', () => {
     const b = await booked(), six = await Promise.all(Array.from({ length: 6 }, () => ready())); expect(await file(snapking, b, 'other', [await ready(mossy)])).toBe('files'); expect(await file(snapking, b, 'other', [await sent(snapking, await photo())])).toBe('files'); expect(await file(snapking, b, 'other', ['x'])).toBe('files'); expect(await file(snapking, b, 'other', six)).toBe('files'); expect(await file(snapking, b, 'other', six.slice(1))).toBe('done');
   });
   it('is judged by what it is, not by its name', async () => {
-    for (const [name, body] of [['page.jpg', Buffer.from('<html><script>1</script>')], ['draw.png', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>')], ['cut.jpg', (await photo()).subarray(0, 60)]] as const) { const id = await sent(snapking, body, name); expect(await finishUpload(snapking, id)).toContain(`We couldn’t open ${name}`); expect(await sql()`select 1 from uploads where id = ${id}`).toHaveLength(0); }
+    for (const [name, body] of [['page.jpg', Buffer.from('<html><script>1</script>')], ['draw.png', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>')], ['cut.jpg', (await photo()).subarray(0, 60)]] as const) { const id = await sent(snapking, body, name); expect(await finishUpload(snapking, id)).toContain(`We couldn’t open ${name}`); expect(await openFile(snapking, id)).toBeNull(); expect(await file(snapking, await booked(), 'other', [id])).toBe('files'); await standInFiles().write(`raw/${id}`, body, 'image/jpeg'); await sql()`update uploads set created_at = now() - interval '25 hours' where id = ${id}`; await dropUnused(); expect(await standInFiles().size(`raw/${id}`)).toBeNull(); expect(await sql()`select 1 from uploads where id = ${id}`).toHaveLength(0); }
     const big = await sent(snapking, await photo(), 'big.png', 'image/png'); await standInFiles().write(`raw/${big}`, Buffer.alloc(LARGEST_FILE + 1), 'image/png'); expect(await finishUpload(snapking, big)).toBe('big.png is 10.1 MB. Files can be up to 10 MB.');   // said to be small, but wasn't
     expect(await cleaned(Buffer.from('%PDF-1.7 hello'))).toMatchObject({ mime: 'application/pdf' }); expect(await finishUpload(mossy, await sent(snapking, await photo()))).toContain('isn’t here'); expect(await openFile(snapking, 'nope')).toBeNull();
     expect(fileProblem('share-freeze.mov', 'video/quicktime', 9)).toBe('share-freeze.mov isn’t a JPG, PNG, WebP or PDF. For a video, paste a link to it in your description.'); expect(fileProblem('full-match.png', 'image/png', 14.2 * 1024 * 1024)).toBe('full-match.png is 14.2 MB. Files can be up to 10 MB.'); expect(fileProblem('a.png', 'image/png', LARGEST_FILE)).toBeNull(); expect(fileProblem('a.png', 'image/png', LARGEST_FILE + 1)).toContain('10.1 MB');
@@ -140,6 +148,14 @@ describe('evidence', () => {
   it('is thrown away after a day if it was never sent', async () => {
     const old = await ready(), used = await ready(), fresh = await ready(); await file(snapking, await booked(), 'other', [used]); await sql()`update uploads set created_at = now() - interval '25 hours' where id in ${sql()([old, used])}`; const [{ path }] = await sql()`select path from uploads where id = ${old}` as unknown as [{ path: string }];
     expect(await file(snapking, await booked(), 'other', [old])).toBe('files'); await dropUnused(); expect((await sql()`select id from uploads where id in ${sql()([old, used, fresh])}`).map((r) => r.id).sort()).toEqual([used, fresh].sort()); expect(await standInFiles().size(path)).toBeNull();
+  });
+  it('is swept up after, also at the address of a file already in use', async () => {
+    const used = await ready(); await file(snapking, await booked(), 'other', [used]); await standInFiles().write(`raw/${used}`, Buffer.from('later'), 'image/png'); await dropUnused(); expect(await standInFiles().size(`raw/${used}`)).toBe(5);
+    await sql()`update uploads set created_at = now() - interval '4 hours' where id = ${used}`; await dropUnused(); expect(await standInFiles().size(`raw/${used}`)).toBeNull(); expect(await openFile(snapking, used)).not.toBeNull();
+  });
+  it('is made smaller when it’s huge, the right way up', async () => {
+    const huge = await sharp({ create: { width: 8000, height: 6000, channels: 3, background: '#2d6' } }).jpeg().withMetadata({ orientation: 6 }).toBuffer(), m = await sharp((await cleaned(huge))!.body).metadata(); expect(m.width * m.height).toBeLessThan(16.01e6); expect(m.width / m.height).toBeCloseTo(0.75, 2);
+    const long = await sharp({ create: { width: 1080, height: 12000, channels: 3, background: '#2d6' } }).png().toBuffer(); expect((await sharp((await cleaned(long))!.body).metadata()).width).toBe(1080); expect(await cleaned(await sharp({ create: { width: 9000, height: 7000, channels: 3, background: '#2d6' } }).png().toBuffer())).toBeNull();
   });
   it('goes to Supabase Storage as it documents', () => pretend(({ path }) => {
     if (path.includes('/upload/sign/')) return [200, { url: '/object/upload/sign/evidence/raw/a?token=tok', token: 'tok' }];

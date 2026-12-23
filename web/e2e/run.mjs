@@ -1,5 +1,5 @@
 // Runs the click-throughs in e2e/flows against a real build and database, a few at a time.
-//   node e2e/run.mjs [name ...]       SHOTS=1 also saves screenshots to shots/
+//   node e2e/run.mjs [name ...]       SHOTS=1 also saves screenshots to shots/; SHOTS=2 sharper ones, for people
 import { createHash } from 'node:crypto';
 import { execSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -33,7 +33,7 @@ const rnd = () => Math.floor(Math.random() * 250) + 1;
 function toolkit(problems, contexts) {
   /** Opens a browser as someone from the seed data, or as a visitor. */
   const open = async (username, { width = 1440, height = 900, phone = false, quiet = false, ip = `10.${rnd()}.${rnd()}.${rnd()}` } = {}) => {
-    const ctx = await browser.newContext({ baseURL: base, viewport: phone ? { width: 390, height: 844 } : { width, height }, hasTouch: phone, isMobile: phone, timezoneId: 'Asia/Singapore', extraHTTPHeaders: { 'x-forwarded-for': ip } });
+    const ctx = await browser.newContext({ baseURL: base, viewport: phone ? { width: 390, height: 844 } : { width, height }, hasTouch: phone, isMobile: phone, timezoneId: 'Asia/Singapore', deviceScaleFactor: Number(process.env.SHOTS) || 1, extraHTTPHeaders: { 'x-forwarded-for': ip } });
     contexts.push(ctx); ctx.setDefaultTimeout(5000);
     if (username) await ctx.addCookies([{ name: 'test-login', value: idOf(username), url: base }]);
     const page = await ctx.newPage();

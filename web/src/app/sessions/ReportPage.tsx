@@ -66,12 +66,13 @@ export async function ReportPage({ role, id, asked }: { role: Role; id: string; 
   const { path, viewer, b, reports, now } = await find(role, id, '/report'), zone = viewer.zone, open = reports.find((r) => r.status !== 'resolved'), gamer = role === 'gamer';
   if (open && open.by !== role) redirect(`${path}/respond`);
   if (open) {
+    const wait = open.status === 'open' && !!open.respondBy && now < open.respondBy;
     const facts: [string, string][] = [['Session', `${b.name}, ${b.game}`], ['Reason', reasonName(open.reason, open.about)], ['Sent', formatTime(open.sentAt, zone)], ['Evidence', count(open.files.filter((f) => f.side === role).length)]];
     return open.about === 'payment'
       ? <Sent viewer={viewer} role={role} path={path} title="We’ve got your report" lead={`We’ve emailed you a copy. This is between you and Harbourly, so ${b.name} isn’t involved.`} facts={facts} steps={[`We check the payment with ${PROVIDER_NAMES[b.provider]}.`, 'We email you what we found and what happens next.']} />
       : <Sent viewer={viewer} role={role} path={path} title="We’ve got your report" lead={`We’ve emailed you a copy and told ${b.name}. The payment stays held, and nothing is released automatically.`} facts={facts} steps={[
-        <>{b.name} can send one response until <b>{formatTime(open.respondBy!, zone)}</b>.</>,
-        ...(open.reason === 'coach_no_show' ? [`If ${b.name} doesn’t respond, you’re refunded in full automatically. If ${b.name} does, the team decides and emails you both.`] : [`The team reviews your report, ${b.name}’s response and the session chat.`, decision(role, b, open)]),
+        ...(wait ? [<>{b.name} can send one response until <b>{formatTime(open.respondBy!, zone)}</b>.</>] : []),
+        ...(open.reason === 'coach_no_show' && wait ? [`If ${b.name} doesn’t respond, you’re refunded in full automatically. If ${b.name} does, the team decides and emails you both.`] : [wait || open.response ? `The team reviews your report, ${b.name}’s response and the session chat.` : 'The team reviews your report and the session chat.', decision(role, b, open)]),
       ]} />;
   }
   const can = await getChoices(viewer.id, role, b, reports, now);

@@ -10,6 +10,10 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const UNUSED = DAY, USABLE = DAY - 4 * HOUR;
 /** A picture can be small as a file and huge once opened. This is well over any phone's or screen's. */
 const MOST_PIXELS = 60_000_000;
+/** Kept at most this big: sharp enough to read a whole screen, and even a very long one. */
+const KEPT_PIXELS = 16_000_000;
+/** The browser's address for a file works for two hours, so something can still land there after we've looked. */
+const DOOR_SHUT = 3 * HOUR;
 const raw = (id: string) => `raw/${id}`;
 
 /** Makes room for one file, and gives back where the browser puts it. */
@@ -30,10 +34,10 @@ export async function finishUpload(who: string, id: string): Promise<string | nu
   const [u] = await db()<{ name: string; mime: string; ready: boolean }[]>`select file_name as name, mime, ready_at is not null as ready from uploads where id = ${id} and owner_id = ${who} and kind = 'evidence'`;
   if (!u) return GONE;
   if (u.ready) return null;
-  const store = files(), size = await store.size(raw(id)), no = async (why: string) => { await store.remove([raw(id)]); await db()`delete from uploads where id = ${id} and ready_at is null`; return why; };
+  const store = files(), size = await store.size(raw(id)), no = async (why: string) => { await store.remove([raw(id)]); return why; };   // its row goes with the unused ones
   if (size === null) return `${u.name} didn’t arrive. Add it again.`;
   if (size > LARGEST_FILE) return no(fileProblem(u.name, u.mime, size)!);
-  const clean = await cleaned(await store.read(raw(id)));
+  const clean = await inTurn(async () => cleaned(await store.read(raw(id))));
   if (!clean) return no(`We couldn’t open ${u.name}. Save it again as a JPG, PNG or PDF, then add it.`);
   const path = `checked/${id}.${FILE_TYPES[clean.mime]}`;
   await store.write(path, clean.body, clean.mime);
@@ -43,13 +47,19 @@ export async function finishUpload(who: string, id: string): Promise<string | nu
 }
 const GONE = 'That file isn’t here any more. Add it again.';
 
+/** One picture at a time on each server. An open one takes hundreds of megabytes, and running out would take everyone else's page down too. */
+let turn: Promise<unknown> = Promise.resolve();
+const inTurn = <T>(work: () => Promise<T>) => { const mine = turn.then(work); turn = mine.catch(() => {}); return mine; };
+
 export async function cleaned(body: Buffer): Promise<{ body: Buffer; mime: string } | null> {
   if (body.subarray(0, 5).toString('latin1') === '%PDF-') return { body, mime: 'application/pdf' };
   try {
-    const { format } = await sharp(body, { limitInputPixels: MOST_PIXELS }).metadata();
+    const { format, autoOrient: { width, height } } = await sharp(body, { limitInputPixels: MOST_PIXELS }).metadata();
     if (format !== 'jpeg' && format !== 'png' && format !== 'webp') return null;
     // Turned the right way up first, because that is written in what's left behind.
-    const picture = () => sharp(body, { limitInputPixels: MOST_PIXELS }).autoOrient(), out = await picture().toFormat(format, format === 'png' ? {} : { quality: 90 }).toBuffer();
+    const less = Math.sqrt(KEPT_PIXELS / (width * height));
+    const picture = () => { const p = sharp(body, { limitInputPixels: MOST_PIXELS }).autoOrient(); return less < 1 ? p.resize({ width: Math.max(1, Math.floor(width * less)) }) : p; };
+    const out = await picture().toFormat(format, format === 'png' ? {} : { quality: 90 }).toBuffer();
     return out.length <= LARGEST_FILE ? { body: out, mime: `image/${format}` } : { body: await picture().webp({ quality: 80 }).toBuffer(), mime: 'image/webp' };
   } catch { return null; }
 }
@@ -74,11 +84,11 @@ export async function attach(tx: Tx, who: string, report: string, side: 'gamer' 
   return true;
 }
 
-/** For the timed job: files that were added but never sent. */
+/** For the timed job: files that were added but never sent, and whatever was put at a used one's address after we'd looked. */
 export async function dropUnused() {
   const sql = db(), old = await sql<{ id: string; path: string }[]>`
     select id, path from uploads u where kind = 'evidence' and created_at < now() - ${UNUSED} * interval '1 millisecond' and not exists (select from dispute_files f where f.upload_id = u.id) limit 50`;
-  if (!old.length) return;
-  await files().remove(old.flatMap((u) => [u.path, raw(u.id)]));
-  await sql`delete from uploads where id = any(${old.map((u) => u.id)})`;
+  if (old.length) { await files().remove(old.flatMap((u) => [u.path, raw(u.id)])); await sql`delete from uploads where id = any(${old.map((u) => u.id)})`; }
+  const late = await sql<{ id: string }[]>`select id from uploads where kind = 'evidence' and ready_at is not null and swept_at is null and created_at < now() - ${DOOR_SHUT} * interval '1 millisecond' limit 50`;
+  if (late.length) { await files().remove(late.map((u) => raw(u.id))); await sql`update uploads set swept_at = now() where id = any(${late.map((u) => u.id)})`; }
 }

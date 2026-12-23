@@ -37,6 +37,13 @@ describe('the team', () => {
     await sql()`delete from emails`; await expect(run('sent_by_hand', b, '')).rejects.toThrow(/reference/); await run('sent_by_hand', b, 'po_9'); await run('try_again', a); await sendPayouts(); expect((await sql()`select status from transfers where id in ${sql()([a, b])}`).map((t) => t.status)).toEqual(['sent', 'sent']);
     expect(await sql()`select 1 from standin.payouts where id = ${b}`).toHaveLength(0); expect(await sql()`select 1 from emails where kind = 'payment_released'`).toHaveLength(2); await expect(run('try_again', a)).rejects.toThrow(/no failed/);
   });
+  it('tries again under a new name only once the provider has refused for good', async () => {
+    const id = await booked(); await confirmSession(snapking, id); const one = async () => (await sql()`select * from transfers where booking_id = ${id}`)[0]!, t = (await one()).id as string, state = (s: string) => sql()`insert into standin.payouts values (${t}, 'test_vexa', 3960, 'SGD', ${s}) on conflict (id) do update set state = ${s}`;
+    // Never heard back: it may have gone out, so the same name.
+    await state('down'); await sql()`update transfers set attempts = 44 where id = ${t}`; await sendPayouts(); expect(await one()).toMatchObject({ status: 'failed', refused: false }); await run('try_again', t); expect(await one()).toMatchObject({ sent_as: null, status: 'pending' });
+    await state('failed'); await sendPayouts(); expect(await one()).toMatchObject({ status: 'failed', refused: true, provider_ref: 'tr_' + t }); await run('try_again', t); expect((await one()).provider_ref).toBeNull(); await sendPayouts();
+    const now = await one(); expect(now).toMatchObject({ status: 'sent', provider_ref: 'tr_' + now.sent_as }); expect(now.sent_as).not.toBe(t); expect(await sql()`select state from standin.payouts where id in ${sql()([t, now.sent_as])} order by state`).toEqual([{ state: 'failed' }, { state: 'sent' }]);
+  });
   it('reads both sides, who came, and the chat of reported sessions only', async () => {
     const { id, d } = await reported(), quiet = await booked(); for (const x of [id, quiet]) { await sql()`insert into messages (booking_id, sender_id, body, key) values (${x}, ${vexa}, 'hello', gen_random_uuid())`; await sql()`insert into attendance (booking_id, account_id, visit, joined_at) values (${x}, ${vexa}, gen_random_uuid(), now())`; }
     const [r] = await sql()`select *, price::float as cost, gamer_paid::float as paid from team.reports where report = ${d}`; expect(r).toMatchObject({ gamer: 'snapking', coach: 'vexa', cost: 45, paid: 47.7, booking: id }); expect(r!.wait_until).not.toBeNull();

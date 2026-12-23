@@ -40,7 +40,7 @@ select team.answer   ('REPORT-ID', 'The second charge was a hold. Your bank lets
 select * from team.stuck_money;   -- 'failed' needs you; 'pending' is still being tried
 ```
 
-`last_error` says what went wrong. If it can be fixed (the coach's payout account wasn't verified, the balance was empty), fix it and have it tried again. It can't go out twice.
+`last_error` says what went wrong. If it can be fixed (the coach's payout account wasn't verified, the balance was empty), fix it and have it tried again. It can't go out twice. A refund that came back will usually come back again, for example because the card is closed, so agree another way with the gamer first.
 
 ```sql
 select team.try_again('TRANSFER-ID');

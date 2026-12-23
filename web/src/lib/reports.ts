@@ -65,7 +65,7 @@ export async function fileReport(who: string, id: string, reason: string, descri
     return await db().begin(async (tx): Promise<Filed> => {
       const found = await lock(tx, who, id);
       if (!found) return 'gone';
-      const { b, role } = found, past = await tx<Report[]>`select about, status, resolved_at as "resolvedAt" from disputes where booking_id = ${id} order by created_at`;
+      const { b, role } = found, past = await tx<Report[]>`select about, status, resolved_at as "resolvedAt" from disputes where booking_id = ${id} and (about = 'session' or filed_by = ${role}) order by created_at`;   // the other's payment problem is not ours to know of
       const can = choices(b, role, past, await came(tx, who, id, b.startsAt), now);
       if (!can.about || !can.reasons.includes(reason as Reason)) return 'gone';
       const session = can.about === 'session', quick = reason === 'coach_no_show', answer = quick ? LIMITS.noShowRespond : LIMITS.respond;

@@ -31,7 +31,8 @@ export function Evidence({ hint, waiting }: { hint?: string; waiting: (yes: bool
     if (good.length > room) bad.push(`You can add up to ${MOST_FILES} files, so ${good.length - room === 1 ? 'one was' : `${good.length - room} were`} left out.`);
     setProblems(bad); if (input.current) input.current.value = '';
     busy.current++; waiting(true);
-    const more = (await Promise.all(good.slice(0, room).map(send))).filter((x) => x !== null);
+    const more: string[] = [];
+    for (const x of good.slice(0, room)) { const problem = await send(x); if (problem) more.push(problem); }   // one at a time: checking one is a lot of work
     if (more.length) setProblems((p) => [...p, ...more]);
     if (--busy.current === 0) waiting(false);
   };

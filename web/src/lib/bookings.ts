@@ -175,7 +175,7 @@ export async function takeMessage(provider: Payments['name'], m: Message) {
     if (!b || !p) return;
     if (m.about === 'refund_failed') {
       // It counted as sent, and came back. It needs a person: the card or account it went to is probably closed.
-      await tx`update transfers set status = 'failed', last_error = 'Came back after it was sent' where payment_id = ${m.payment} and kind = 'refund' and provider_ref = ${m.ref}`;
+      await tx`update transfers set status = 'failed', refused = true, last_error = 'Came back after it was sent' where payment_id = ${m.payment} and kind = 'refund' and provider_ref = ${m.ref}`;
       return console.error(`Refund ${m.ref} for payment ${m.payment} came back`);
     }
     if (m.about !== 'paid') {

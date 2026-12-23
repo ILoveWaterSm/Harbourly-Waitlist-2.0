@@ -211,7 +211,39 @@ Choices made:
 - The coach's waiting line says "half your price, less Harbourly's commission", as elsewhere.
 - docs.livekit.io couldn't be opened from here, so the LiveKit version was written from its own packages and search excerpts. It was then run against LiveKit's own server (1.14.1, built from source) on this machine, with two desktop browsers: voice, camera, 1080p screen share, chat, leaving, a crash, a frozen server, taking over on a second device, ending, and its signed messages all worked. That run isn't part of `npm run check`, which uses the stand-in.
 
+After the session (Stage 7). What later stages need:
+
+- **Where things are:** `lib/after.ts` (confirm, auto-release, reviews), `lib/reports.ts` (what can be reported, responses, the automatic refund), `lib/transfers.ts` (sends refunds and payouts; was `refunds.ts`), `lib/uploads.ts` and `services/files.ts` (evidence). `docs/TEAM.md` is the team's own guide.
+- **Money is settled in one place,** the database function `settle_booking`. Never set `completed`, `refunded` or `split` yourself. Reports end through `settle_dispute`, which calls it.
+- **Stage 8, payouts:** a payout needs `coaches.payout_account`, `payout_provider` and `payout_status = 'verified'`. Without them it is tried for about ten days, then needs a person. The payout-ready message from the provider must set all three.
+- **Stage 8, uploads:** `startUpload`, `finishUpload` and `attach` are written for evidence. Rank proof can use the same path with its own `kind`; `dropUnused` only touches evidence. The browser sends files straight to storage, because Vercel refuses bodies over 4.5 MB.
+- **Stage 8, team functions:** put approve and reject in the `team` schema, next to the others. It is closed to everyone but the team's own login, and `db.test.ts` checks that.
+- **Stage 9, New coach:** completed sessions aren't counted yet, and the label isn't dropped. A refund for the gamer or a coach no-show already sets `new_coach_progress` back to 0, writes the `new_coach_reset` email and adds a row to `coach_incidents` (`no_show` or `dispute_upheld`).
+- **Stage 9, coach dashboard:** a report the gamer made should be in the coach's to-do. `getReports` and `canRespond` say when. The gamer's dashboard already does this for a coach's report.
+- **Stage 10, alerts:** the team hears nothing of a new report, or of money that is stuck. Alert on `team.reports` rows without `wait_until` and on `team.stuck_money`.
+- Emails that need the report get it from `data.report`. A coach's email never shows the gamer's total or refund; `reports.test.ts` checks.
+
+Choices made:
+
+- Confirming takes two steps, because it can't be undone.
+- What a person can do goes by the booking's status, so a report still counts if the 72 hours are over but the timed job hasn't run yet.
+- "Didn't show up" is offered only if the call's record says the other person never came. The automatic refund checks that record once more; if they did come, a person decides.
+- Every report settled as a refund counts against the coach, as DECISIONS.md says, also one about technical problems.
+- Problems with the payment can be reported for 30 days after the money was settled, by whoever's money moved. They stay between that person and Harbourly.
+- Gamers can respond to a coach's report the same way, with the same 48 hours.
+- Pictures are drawn again before anyone can open them, which removes location and other hidden details and refuses files that aren't pictures. PDFs are only checked to be PDFs, so their hidden details stay, and they are downloaded rather than opened.
+- Files that were added but never sent are deleted after a day. Pictures are kept at no more than 16 megapixels, and each server opens one at a time, because an open photo can take hundreds of megabytes.
+- Both people can have a payment problem open at once. Neither is told of the other's.
+- When a provider has refused a refund or payout for good, `team.try_again` sends it under a new id (`transfers.sent_as`). Otherwise the id stays the same, which is what stops it going out twice.
+- docs.stripe.com, docs.xendit.co and Supabase's documentation couldn't be opened from here. The payouts and storage were written from the providers' own packages and search excerpts.
+
 ## Waiting on the owner
+
+- **Payouts and reports, before the first real session.** Paying coaches and storing evidence are tested only against pretend services. They are **untested against Stripe, Xendit and Supabase Storage** until these are done:
+  1. Supabase: in Storage, a **private** bucket called `evidence`, with a 10 MB limit per file and no access rules.
+  2. Stripe Connect: one test payout to a test coach account. The coach's currency must be the one Stripe settles the gamer's payment in, or Stripe refuses it; for a Singapore account and a Malaysian coach, ask in the same question as below.
+  3. Xendit xenPlatform: turned on, and `XENDIT_ACCOUNT_ID` (the main account's Business ID) in Vercel. Then one test payout to a test sub-account.
+  4. Read `docs/TEAM.md` and decide who looks at reports, and how often. Nobody is alerted of new ones until Stage 10.
 
 - **Calls, before anyone can hold a session.** The real version works against LiveKit's own server on one machine. It is **untested on LiveKit Cloud, on real phones, and between two networks** until these are done:
   1. A LiveKit Cloud account and project. Check the plan covers two people for an hour per session, with screen sharing, and which regions serve Southeast Asia.

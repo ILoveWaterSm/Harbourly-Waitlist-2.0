@@ -53,7 +53,7 @@ export async function Completed(seen: Seen) {
       {own && <Card as="section"><h2 className={s.title}>{b.name}’s review</h2><div className={s.text}><Review review={own} zone={zone} /></div></Card>}
     </>
   );
-  const done = itself ? `The session was confirmed automatically on ${formatDay(b.completedAt!, zone)}, and ${b.name} has been paid.` : `You confirmed the session on ${formatDay(b.completedAt!, zone)}, and ${b.name} has been paid.`;
+  const done = itself ? `The session was confirmed automatically on ${formatDay(b.completedAt!, zone)}, and the payment was released to ${b.name}.` : `You confirmed the session on ${formatDay(b.completedAt!, zone)}, and the payment was released to ${b.name}.`;
   const again = <div className={s.buttons}><ButtonLink look={own || now >= until ? 'primary' : 'secondary'} href={bookHref(b.username, b.gameId)}>Book another time with {b.name}</ButtonLink></div>;
   if (report) return (
     <>

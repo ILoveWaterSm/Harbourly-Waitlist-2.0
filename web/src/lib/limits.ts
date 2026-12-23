@@ -25,6 +25,7 @@ const RULES = {
   review: [30, HOUR],
   report: [15, HOUR],               // reports and responses
   upload: [40, HOUR],
+  check: [80, HOUR],                // looking at a file that has arrived, which is a lot of work
   join: [120, HOUR],                // tickets into a call, which a bad connection uses up quickly
   chat: [40, MINUTE],
   ending: [60, HOUR],
