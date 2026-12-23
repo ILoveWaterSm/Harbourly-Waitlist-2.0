@@ -6,6 +6,7 @@ export const DAY = 24 * HOUR;
 
 export const LIMITS = {
   hold: 30 * MINUTE,
+  holdEndsSoon: 5 * MINUTE,
   earliestBooking: 2 * HOUR,
   latestBooking: 28 * DAY,
   fullRefundUntil: HOUR,
@@ -112,6 +113,10 @@ export function formatClock(d: Date, zone: string) {
   const p = parts(d, zone);
   return `${two(p.hour)}:${two(p.minute)}`;
 }
+/** Wed 7 Oct, 20:00 SGT */
+export const formatTime = (d: Date, zone: string) => `${formatDay(d, zone)}, ${formatClock(d, zone)} ${zoneName(zone)}`;
+/** Wed 7 Oct, 20:00–21:00 SGT */
+export const formatSession = (start: Date, zone: string) => `${formatDay(start, zone)}, ${formatClock(start, zone)}–${formatClock(endOf(start), zone)} ${zoneName(zone)}`;
 /** Today, 20:00 SGT · Tomorrow, 21:00 SGT · Wed 7 Oct, 20:00 SGT */
 export function formatWhen(d: Date, zone: string, now = new Date()) {
   const key = dayKey(d, zone);
@@ -122,6 +127,12 @@ export function formatWhen(d: Date, zone: string, now = new Date()) {
 export function formatLeft(ms: number) {
   const m = Math.max(0, Math.floor(ms / MINUTE));
   return m >= 60 ? `${Math.floor(m / 60)}h ${two(m % 60)}m` : `${m}m`;
+}
+
+/** A limit in words: 30 minutes, 1 hour, 72 hours */
+export function inWords(ms: number) {
+  const [n, unit] = ms < HOUR ? [ms / MINUTE, 'minute'] : [ms / HOUR, 'hour'];
+  return `${n} ${unit}${n === 1 ? '' : 's'}`;
 }
 
 // Free times ---------------------------------------------------------------
@@ -142,4 +153,21 @@ export function freeTimes(weekly: WeeklyHour[], coachZone: string, taken: Iterab
     if (open.has(WEEKDAYS.indexOf(p.weekday) * 24 + p.hour)) out.push(d);
   }
   return out;
+}
+
+export type Week = { label: string; days: { label: string; times: { at: string; clock: string }[] }[]; free: number };
+/** Free times by day in the viewer's zone, in blocks of seven days from today, as far ahead as anyone can book. */
+export function weeksOf(free: Date[], zone: string, now = new Date()): Week[] {
+  const byDay = new Map<string, Date[]>(), weeks: Week[] = [];
+  for (const t of free) byDay.set(dayKey(t, zone), [...(byDay.get(dayKey(t, zone)) ?? []), t]);
+  for (let first = 0; first * DAY <= LIMITS.latestBooking; first += 7) {
+    const days = Array.from({ length: 7 }, (_, i) => at(now, (first + i) * DAY)).filter((d) => d.getTime() <= now.getTime() + LIMITS.latestBooking);
+    const from = parts(days[0]!, zone), to = parts(days.at(-1)!, zone), month = (p: typeof from) => MONTHS[p.month - 1];
+    weeks.push({
+      label: days.length === 1 ? `${from.day} ${month(from)}` : from.month === to.month ? `${from.day}–${to.day} ${month(to)}` : `${from.day} ${month(from)}–${to.day} ${month(to)}`,
+      days: days.map((d, i) => ({ label: first + i ? formatDay(d, zone) : 'Today', times: (byDay.get(dayKey(d, zone)) ?? []).map((t) => ({ at: t.toISOString(), clock: formatClock(t, zone) })) })),
+      free: days.reduce((n, d) => n + (byDay.get(dayKey(d, zone))?.length ?? 0), 0),
+    });
+  }
+  return weeks;
 }

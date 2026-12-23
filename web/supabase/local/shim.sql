@@ -17,3 +17,9 @@ grant usage on schema auth, public to anon, authenticated, service_role;
 -- What the stand-in for Twilio Verify remembers (src/lib/services/phone.standin.ts).
 create schema standin;
 create table standin.phone_codes (phone text primary key, code text not null, sent_at timestamptz not null default now(), tries int not null default 0);
+
+-- What the stand-in for Stripe and Xendit remembers (src/lib/services/payments.standin.ts).
+create table standin.payments (
+  ref text primary key, payment_id uuid not null, amount int not null, currency text not null, title text not null,
+  done_url text not null, stopped_url text not null, status text not null default 'open'
+);

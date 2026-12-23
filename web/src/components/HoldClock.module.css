@@ -1,0 +1,5 @@
+.hold { display: flex; align-items: center; gap: var(--space-3); padding: 12px var(--space-4); border-radius: var(--radius-md); background: #13233c80; color: var(--ink-soft); font-size: 15px; text-align: left; }
+.hold p { flex: 1; min-width: 0; }
+.clock { font: 500 17px/1 var(--font-mono); color: var(--ink); }
+.low { background: color-mix(in srgb, var(--amber) 9%, var(--bg-mid)); }
+.low > svg, .low .clock { color: var(--amber); }

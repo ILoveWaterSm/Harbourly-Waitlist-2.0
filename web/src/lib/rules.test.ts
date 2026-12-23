@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { browseHref, findCoaches, readFilters, type Listed } from './browse';
 import { amountIn, charge, formatExact, formatPrice, payout, priceSteps, settle, type Currency } from './money';
-import { canBook, canJoin, canReschedule, cancelResult, formatLeft, formatWhen, freeTimes, HOUR, MINUTE, replyBy, zoneDifference } from './time';
+import { canBook, canJoin, canReschedule, cancelResult, formatLeft, formatSession, formatWhen, freeTimes, HOUR, inWords, MINUTE, replyBy, weeksOf, zoneDifference } from './time';
 
 const SGD: Currency = { code: 'SGD', symbol: 'S$', minorDigits: 2, displayStep: 1, perSgd: 1 };
 const PHP: Currency = { code: 'PHP', symbol: '₱', minorDigits: 2, displayStep: 10, perSgd: 42.8 };
@@ -18,6 +18,7 @@ describe('money, against the amounts in DECISIONS.md', () => {
   it('Vexa, S$45', () => {
     expect(charge(4500).total).toBe(4770);
     expect(payout(4500).payout).toBe(3960);
+    expect(settle.split(4500, 0.1)).toEqual({ gamerRefund: 2250, coachPayout: 2025 }); // a booking keeps the rate it was made at
     expect(settle.split(4500)).toEqual({ gamerRefund: 2250, coachPayout: 1980 });
   });
   it('never pays out more than came in, at any price', () => {
@@ -73,6 +74,8 @@ describe('time limits', () => {
     expect(formatWhen(start, 'Asia/Yangon', before(72 * HOUR))).toBe('Wed 7 Oct, 18:30 MMT');
     expect(zoneDifference('Asia/Jakarta', 'Asia/Manila')).toBe('1 hour behind you');
     expect(zoneDifference('Asia/Manila', 'Asia/Singapore')).toBe('same time as you');
+    expect(formatSession(start, 'Asia/Singapore')).toBe('Wed 7 Oct, 20:00–21:00 SGT');
+    expect([30 * MINUTE, HOUR, 72 * HOUR].map(inWords)).toEqual(['30 minutes', '1 hour', '72 hours']);
     expect(formatLeft(29 * HOUR + 38 * MINUTE)).toBe('29h 38m');
   });
 });
@@ -89,6 +92,24 @@ describe('free times', () => {
   it('uses the coach’s weekday, not the UTC one', () => {
     const [first] = freeTimes([{ weekday: 2, hour: 1 }], 'Asia/Manila', [], now);
     expect(first).toEqual(new Date('2026-10-05T17:00:00Z')); // Tuesday 01:00 in Manila is still Monday in UTC
+  });
+});
+
+describe('weeks to choose from', () => {
+  const now = new Date('2026-10-05T06:12:00Z');
+  it('runs from today to four weeks ahead, by the viewer’s days', () => {
+    const weeks = weeksOf([new Date('2026-10-05T17:00:00Z'), new Date('2026-11-02T06:00:00Z')], 'Asia/Singapore', now);
+    expect(weeks.map((w) => w.label)).toEqual(['5–11 Oct', '12–18 Oct', '19–25 Oct', '26 Oct–1 Nov', '2 Nov']);
+    expect(weeks[0]!.days[0]).toEqual({ label: 'Today', times: [] });
+    expect(weeks[0]!.days[1]).toEqual({ label: 'Tue 6 Oct', times: [{ at: '2026-10-05T17:00:00.000Z', clock: '01:00' }] }); // still Monday in UTC
+    expect(weeks.map((w) => w.free)).toEqual([1, 0, 0, 0, 1]);
+  });
+  it('never leaves out a time that can be booked', () => {
+    const every = [0, 1, 2, 3, 4, 5, 6].flatMap((weekday) => Array.from({ length: 24 }, (_, hour) => ({ weekday, hour })));
+    for (const zone of ['Asia/Singapore', 'Asia/Yangon', 'Asia/Jakarta']) for (let h = 0; h < 24; h++) {
+      const at = new Date(now.getTime() + h * HOUR), free = freeTimes(every, 'Asia/Manila', [], at);
+      expect(weeksOf(free, zone, at).reduce((n, w) => n + w.free, 0)).toBe(free.length);
+    }
   });
 });
 

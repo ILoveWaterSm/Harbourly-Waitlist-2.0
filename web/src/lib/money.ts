@@ -14,9 +14,12 @@ export function charge(price: number) {
   return { price, fee, total: price + fee };
 }
 
-/** What the coach receives from an amount of their price. */
-export function payout(price: number) {
-  const commission = round(price * COMMISSION);
+/** 6% */
+export const percent = (rate: number) => `${Math.round(rate * 1000) / 10}%`;
+
+/** What the coach receives from an amount of their price. `rate` is the one fixed on the booking. */
+export function payout(price: number, rate: number = COMMISSION) {
+  const commission = round(price * rate);
   return { price, commission, payout: price - commission };
 }
 
@@ -25,13 +28,13 @@ export type Settlement = { gamerRefund: number; coachPayout: number };
 
 export const settle = {
   /** Confirmed, auto-confirmed, or a problem decided for the coach. */
-  paid: (price: number): Settlement => ({ gamerRefund: 0, coachPayout: payout(price).payout }),
+  paid: (price: number, rate?: number): Settlement => ({ gamerRefund: 0, coachPayout: payout(price, rate).payout }),
   /** Cancelled in time, cancelled by the coach, or a problem decided for the gamer. */
   refunded: (price: number, fee: number): Settlement => ({ gamerRefund: price + fee, coachPayout: 0 }),
   /** Gamer cancels in the last hour or doesn't show up: the price is halved, the platform fee kept. */
-  split: (price: number): Settlement => {
+  split: (price: number, rate?: number): Settlement => {
     const gamerRefund = Math.floor(price / 2);
-    return { gamerRefund, coachPayout: payout(price - gamerRefund).payout };
+    return { gamerRefund, coachPayout: payout(price - gamerRefund, rate).payout };
   },
 };
 

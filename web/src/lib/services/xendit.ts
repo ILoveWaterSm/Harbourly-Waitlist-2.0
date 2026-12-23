@@ -1,0 +1,61 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { MINUTE } from '../time';
+import { BadMessage, type Payments } from './payments';
+
+/** Xendit's shortest life for a payment page is 10 minutes, so near the end it can outlast the hold. Letting go of the hold closes it. */
+const SHORTEST = 11 * MINUTE;
+/** Xendit counts in pesos, we count in centavos. Only two-decimal currencies come this way. */
+const UNIT = 100;
+
+type Session = {
+  payment_session_id: string; reference_id: string; status: 'ACTIVE' | 'COMPLETED' | 'EXPIRED' | 'CANCELED';
+  amount: number; currency: string; payment_link_url?: string; payment_id?: string | null; payment_request_id?: string | null;
+};
+const digest = (s: string) => createHash('sha256').update(s).digest();
+
+/** Xendit Payment Sessions, hosted page (docs.xendit.co, "Create a session"). */
+export function xenditPayments(key: string, webhookToken: string, base = 'https://api.xendit.co'): Payments {
+  async function call(method: 'GET' | 'POST', path: string, body?: object) {
+    const res = await fetch(base + path, {
+      method, signal: AbortSignal.timeout(10_000), body: body && JSON.stringify(body),
+      headers: { Authorization: 'Basic ' + Buffer.from(key + ':').toString('base64'), ...(body && { 'Content-Type': 'application/json' }) },
+    });
+    const answer = await res.json().catch(() => ({})) as Session & { error_code?: string };
+    return { ok: res.ok, code: answer.error_code, answer, failed: new Error(`Xendit answered ${res.status} ${answer.error_code ?? ''}`) };
+  }
+  const look = async (ref: string) => {
+    const r = await call('GET', `/sessions/${encodeURIComponent(ref)}`);
+    if (!r.ok) throw r.failed;
+    return r.answer;
+  };
+  return {
+    name: 'xendit',
+    async open({ id, amount, currency, title, until, doneUrl, stoppedUrl }) {
+      const r = await call('POST', '/sessions', {
+        reference_id: id, session_type: 'PAY', mode: 'PAYMENT_LINK', amount: amount / UNIT, currency, country: 'PH', description: title,
+        expires_at: new Date(Math.max(until.getTime(), Date.now() + SHORTEST)).toISOString(), success_return_url: doneUrl, cancel_return_url: stoppedUrl,
+      });
+      if (!r.ok || !r.answer.payment_link_url) throw r.failed;
+      return { ref: r.answer.payment_session_id, url: r.answer.payment_link_url };
+    },
+    async close(ref) {
+      const r = await call('POST', `/sessions/${encodeURIComponent(ref)}/cancel`);
+      if (r.ok) return 'closed';
+      if (r.code !== 'INVALID_SESSION_STATUS') throw r.failed;
+      const { status } = await look(ref);
+      if (status === 'ACTIVE') throw r.failed;
+      return status === 'COMPLETED' ? 'finishing' : 'closed';
+    },
+    /** Xendit proves itself with a fixed secret, not a signature over the message. So the message is only a nudge, and what counts is asked for. */
+    async read(body, headers) {
+      if (!timingSafeEqual(digest(headers.get('x-callback-token') ?? ''), digest(webhookToken))) throw new BadMessage('Wrong token');
+      const message = JSON.parse(body) as { event?: string; data?: Partial<Session> };
+      if (!message.event?.startsWith('payment_session.')) return null;
+      if (!message.data?.payment_session_id) throw new Error('Xendit message without a session id');
+      const s = await look(message.data.payment_session_id);
+      const about = s.status === 'COMPLETED' ? 'paid' : s.status === 'ACTIVE' ? null : 'expired';
+      return about && { id: `${s.payment_session_id}:${s.status}`, about, payment: s.reference_id, ref: s.payment_session_id,
+        charge: s.payment_request_id ?? s.payment_id ?? null, amount: Math.round(s.amount * UNIT), currency: s.currency };
+    },
+  };
+}

@@ -1,11 +1,10 @@
 'use server';
 import { redirect } from 'next/navigation';
 import { db } from '@/lib/db';
-import { allowed, visitorIp } from '@/lib/limits';
 import { safeNext } from '@/lib/next';
 import { isAdult, readBirthday, readName, readPhone, readUsername } from '@/lib/people';
+import { textCode, tryCode } from '@/lib/phone-check';
 import { safely } from '@/lib/safely';
-import { phone } from '@/lib/services/phone';
 import { TERMS_VERSION } from '@/lib/terms';
 import { LIMITS } from '@/lib/time';
 import { nextStep, signedInId } from '@/lib/viewer';
@@ -26,12 +25,8 @@ export async function sendCode(where: string, typed: string): Promise<{ phone?: 
   return safely(async () => {
     const id = await newcomer(), number = readPhone(typed, (await country(where))?.dial_code ?? '+');
     if (!number) return { error: 'Check that number. Include the country code if it isn’t from the country you chose.' };
-    if (!(await allowed(['codeGap', id]))) return { error: 'We texted you a moment ago. Give it half a minute to arrive.' };
-    if (!(await allowed(['codeUser', id], ['codeUserDay', id], ['codePhone', number], ['codeIp', await visitorIp()])))
-      return { error: 'That’s a lot of codes in a short time. Try again in an hour.' };
-    const sent = await phone().sendCode(number);
-    if (sent === 'refused') return { error: 'We can’t text that number. Check it, or use another mobile number.' };
-    if (sent === 'wait') return { error: 'That number has had several codes already. Wait 10 minutes, then try again.' };
+    const error = await textCode(id, number);
+    if (error) return { error };
     await db()`insert into phone_checks (user_id, phone) values (${id}, ${number}) on conflict (user_id) do update set phone = excluded.phone, sent_at = now(), verified_at = null`;
     return { phone: number };
   });
@@ -42,12 +37,9 @@ export async function checkCode(code: string): Promise<{ right?: boolean; error?
   return safely(async () => {
     const id = await newcomer();
     const [check] = await db()<{ phone: string }[]>`select phone from phone_checks where user_id = ${id}`;
-    if (!check || !/^\d{6}$/.test(String(code))) return { error: 'Enter the 6 digits from the text message.' };
-    if (!(await allowed(['codeTry', id], ['codeTry', check.phone]))) return { error: 'Too many wrong codes. Try again in an hour.' };
-    const answer = await phone().checkCode(check.phone, code);
-    if (answer === 'wrong') return { error: 'That code doesn’t match. Check the latest text and try again.' };
-    if (answer === 'expired') return { error: 'That code has run out. Send a new one.' };
-    if (answer === 'wait') return { error: 'Too many wrong codes. Wait 10 minutes, then send a new one.' };
+    if (!check) return { error: 'Send a code first.' };
+    const error = await tryCode(id, check.phone, code);
+    if (error) return { error };
     await db()`update phone_checks set verified_at = now() where user_id = ${id} and phone = ${check.phone}`;
     return { right: true };
   });

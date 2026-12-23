@@ -1,0 +1,30 @@
+import { standInPayments } from './payments.standin';
+import { pick } from './standin';
+import { stripePayments } from './stripe';
+import { xenditPayments } from './xendit';
+
+/** A page on the provider's site where a booking is paid for, and the provider's messages about it. Amounts are in minor units. */
+export type Payments = {
+  name: 'stripe' | 'xendit' | 'test';
+  /** Opens a page to pay on. `id` is our payment's id, which comes back in every message about it. `until` is when the hold runs out. */
+  open(p: { id: string; amount: number; currency: string; title: string; email: string; until: Date; doneUrl: string; stoppedUrl: string }): Promise<{ ref: string; url: string }>;
+  /** Shuts the page so it can't be paid any more. 'finishing': too late, it has been paid or is being paid. */
+  close(ref: string): Promise<'closed' | 'finishing'>;
+  /** Reads a message sent to /api/payments/<name>. Throws BadMessage if the provider didn't send it; null if it isn't about anything we act on. */
+  read(body: string, headers: Headers): Promise<Message | null>;
+};
+export type Message = { id: string; about: 'paid' | 'failed' | 'expired'; payment: string; ref: string; charge: string | null; amount: number; currency: string };
+export class BadMessage extends Error {}
+
+export type Provider = 'stripe' | 'xendit';
+export const PROVIDER_NAMES: Record<Provider, string> = { stripe: 'Stripe', xendit: 'Xendit' };
+
+/** The provider for a coach's country. */
+export function paymentsFor(provider: Provider): Payments {
+  const { STRIPE_SECRET_KEY: key, STRIPE_WEBHOOK_SECRET: secret, XENDIT_SECRET_KEY: xKey, XENDIT_WEBHOOK_TOKEN: xToken } = process.env;
+  return provider === 'stripe'
+    ? pick('Stripe', { STRIPE_SECRET_KEY: key, STRIPE_WEBHOOK_SECRET: secret }, () => stripePayments(key!, secret!), standInPayments)
+    : pick('Xendit', { XENDIT_SECRET_KEY: xKey, XENDIT_WEBHOOK_TOKEN: xToken }, () => xenditPayments(xKey!, xToken!), standInPayments);
+}
+/** The one a payment was made with, which may not be the one a new payment would use. */
+export const paymentsNamed = (name: Payments['name']) => (name === 'test' ? standInPayments() : paymentsFor(name));

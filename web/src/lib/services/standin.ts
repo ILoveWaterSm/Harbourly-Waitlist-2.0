@@ -12,3 +12,10 @@ export function pick<T>(service: string, keys: Record<string, string | undefined
   if (missing.length < Object.keys(keys).length || !standInsAllowed()) throw new Error(`${service} is not set up: ${missing.join(', ')} missing`);
   return standIn();
 }
+
+/** This app's own address, for links back from other sites. Stand-ins are on this site, so they can do without. */
+export function siteUrl() {
+  const url = process.env.APP_URL?.replace(/\/$/, '');
+  if (!url && !standInsAllowed()) throw new Error('APP_URL is not set');
+  return url ?? '';
+}

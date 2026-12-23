@@ -11,7 +11,7 @@ let pw; try { pw = require('playwright'); } catch { pw = require(execSync('npm r
 
 const port = process.env.E2E_PORT ?? 3100, base = `http://localhost:${port}`;
 const DATABASE_URL = process.env.E2E_DATABASE_URL ?? 'postgres://postgres@127.0.0.1:54329/harbourly_e2e';
-const servers = []; let serverLog = '';
+const servers = []; let serverLog = '', liveSite;
 async function serve(port, env = {}) {
   const server = spawn('npx', ['next', 'start', '-p', port], { env: { ...process.env, DATABASE_URL, TEST_LOGIN: '1', ...env }, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
   servers.push(server); for (const s of [server.stdout, server.stderr]) s.on('data', (d) => (serverLog += d));
@@ -72,7 +72,7 @@ function toolkit(problems, contexts) {
     await page.getByRole('button', { name: 'Log in', exact: true }).click(); await page.waitForURL((u) => u.pathname !== '/login');
   };
   /** The same build as the live site would run it, with no keys set. */
-  const live = () => serve(+port + 1, { VERCEL_ENV: 'production' });
+  const live = () => (liveSite ??= serve(+port + 1, { VERCEL_ENV: 'production' }));
   return { open, ok, shot, fits, sql, idOf, base, mail, newcomer, logIn, live };
 }
 
