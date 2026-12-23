@@ -1,4 +1,6 @@
 /** The coach application: its words and its rules. No database here, so the form in the browser and the server use the same ones. */
+/** Sessions in a row, paid in full, before the New Coach label drops. `settle_booking` in the database counts them. */
+export const NEW_COACH_SESSIONS = 5;
 export const LONGEST = { rank: 40, link: 300, story: 500 } as const;
 
 export type Proof = { id: string; name: string };

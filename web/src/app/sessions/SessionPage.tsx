@@ -214,13 +214,13 @@ function Other({ step, ...seen }: Seen & { step: unknown }) {
       </Panel>
     );
     case 'cancelled': {
-      const me = b.cancelledBy === role;
+      const me = b.cancelledBy === role, us = b.cancelledBy === 'harbourly';
       return (
-        <Panel title={me ? 'You cancelled this session' : `${b.name} cancelled this session`}>
+        <Panel title={us ? 'The Harbourly team cancelled this session' : me ? 'You cancelled this session' : `${b.name} cancelled this session`}>
           <p>Cancelled on {formatTime(b.cancelledAt!, zone)}. {gamer
             ? me ? `We’ve told ${b.name}.` : 'You get a full refund, including the platform fee. Sorry for the change of plans.'
-            : b.payout ? `It was inside the last hour, so you’re paid ${money(b.payout)}: half your price, less Harbourly’s commission.` : `${b.name} is refunded in full${me ? '.' : ', and the time is free for others to book.'}`}</p>
-          {gamer && <div className={s.buttons}>{browse}{again}</div>}
+            : b.payout ? `It was inside the last hour, so you’re paid ${money(b.payout)}: half your price, less Harbourly’s commission.` : us ? `${b.name} is refunded in full. It doesn’t count against you.` : `${b.name} is refunded in full${me ? '.' : ', and the time is free for others to book.'}`}</p>
+          {gamer && <div className={s.buttons}>{browse}{!us && again}</div>}
         </Panel>
       );
     }

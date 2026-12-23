@@ -9,6 +9,7 @@ import { Head, Who } from '@/app/dashboard/Todo';
 import d from '@/app/dashboard/dashboard.module.css';
 import { Rows } from '@/app/sessions/List';
 import { getCoachDay, type CoachDay, type CoachTodo, type Trouble } from '@/lib/coach-dashboard';
+import { NEW_COACH_SESSIONS } from '@/lib/application';
 import type { Listing } from '@/lib/listings';
 import { formatExact } from '@/lib/money';
 import { PROVIDER_NAMES } from '@/lib/services/payments';
@@ -41,6 +42,11 @@ export async function Live({ viewer }: { viewer: Viewer }) {
           <Group title="Your games"><Card flush><ul>{listings.map((l) => <li key={l.id} className={s.game}><Game l={l} day={day} /></li>)}</ul><p className={d.foot}><TextLink href="/coach/profile?part=prices">Manage games and prices</TextLink></p></Card></Group>
           <Group title="Reviews">{day.reviews.length ? <Card flush><p className={s.rating}><Rating value={day.coach?.rating ?? null} count={day.coach?.reviews ?? 0} /></p><ul>{day.reviews.map((r) => <li key={r.id} className={s.review}><p><b>{r.username}</b><Stars value={r.stars} /></p>{r.body && <p className={s.words}>{r.body}</p>}<small>{r.game}, {formatMonth(r.at, zone)}</small></li>)}</ul><p className={d.foot}><TextLink href={`${profile}#reviews`}>All reviews</TextLink></p></Card>
             : <Card><p className={d.quiet}><b>No reviews yet</b>Gamers can leave one once they’ve confirmed a session.</p></Card>}</Group>
+          {day.progress !== null && <Group title="New coach label"><Card><div className={s.label}>
+            <p id="new-coach"><b>{day.progress} of {NEW_COACH_SESSIONS} sessions done</b></p>
+            <progress max={NEW_COACH_SESSIONS} value={day.progress} aria-labelledby="new-coach" />
+            <p>Gamers see “New coach” beside your name until you’ve been paid in full for {NEW_COACH_SESSIONS} sessions. The count starts again from 0 if you cancel less than {inWords(LIMITS.rescheduleUntil)} before a session, or one is refunded after a report.</p>
+          </div></Card></Group>}
         </div>
       </div>
     </div>

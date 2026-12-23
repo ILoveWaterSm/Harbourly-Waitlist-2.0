@@ -49,7 +49,7 @@ function Before({ a, viewer }: { a: Application | null; viewer: Viewer }) {
       <p>{a.reason && REJECTIONS[a.reason]}</p>{a.note && <p>From the team: “{a.note}”</p>}
       <p>{a.wait ? <>You can send it again from <b>{formatTime(a.wait, zone)}</b>. You can change it before then.</> : 'You can change it and send it again now. Everything you entered is still there.'}</p></Now>;
     case 'not_eligible': return <Now title="You can’t coach on Harbourly"><p>The team has closed your application, and you can’t apply again. You can still book sessions as a gamer.</p><p>If you think this is a mistake, write to {SUPPORT_EMAIL}.</p></Now>;
-    case 'suspended': case 'banned': return <Now title={a.status === 'banned' ? 'You can’t coach on Harbourly any more' : 'Your coach profile is suspended'}><p>Gamers can’t see your profile or book you. To talk about it, write to {SUPPORT_EMAIL}.</p></Now>;
+    case 'suspended': case 'banned': return <Now title={a.status === 'banned' ? 'You can’t coach on Harbourly any more' : 'Your coach profile is suspended'}><p>We’ve emailed you the reason. Gamers can’t see your profile or book you.{a.status === 'suspended' && <> Sessions that are already booked still go ahead, unless we’ve emailed you that they’re cancelled: see <TextLink href="/coach/sessions">Coach sessions</TextLink>.</>}</p><p>If you think it’s a mistake, write to {SUPPORT_EMAIL}.</p></Now>;
     case 'approved': return <ToDo who={viewer.id} />;
     case 'live': return null;
   }

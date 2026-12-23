@@ -38,7 +38,7 @@ export function listSessions(who: string, role: Role, show: number) {
 export type Request = { id: string; by: Role; offered: Date[]; status: 'open' | 'accepted' | 'declined' | 'expired' | 'withdrawn'; replyBy: Date; answeredAt: Date | null; kept: boolean };
 export type Session = {
   id: string; status: BookingStatus; startsAt: Date; movedFrom: Date | null; holdEnds: Date; createdAt: Date; game: string; gameId: string; rank: string | null;
-  currency: string; price: number; rate: number; provider: Provider; cancelledAt: Date | null; cancelledBy: Role | null; endedAt: Date | null; releaseAt: Date | null; completedAt: Date | null;
+  currency: string; price: number; rate: number; provider: Provider; cancelledAt: Date | null; cancelledBy: Role | 'harbourly' | null; endedAt: Date | null; releaseAt: Date | null; completedAt: Date | null;
   coachId: string; username: string; name: string; avatar: string | null; country: string; countryName: string; zone: string;
   /** What the coach was paid, once settled. */
   payout: number | null;

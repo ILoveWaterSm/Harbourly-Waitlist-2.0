@@ -15,7 +15,7 @@ export type CoachTodo =
 export type Trouble = { id: string; by: Role; status: 'open' | 'under_review' | 'resolved'; outcome: string | null; reason: string; about: About; sentAt: Date; respondBy: Date | null; responded: boolean; b: Row };
 export type CoachDay = {
   todo: CoachTodo[]; coming: Row[]; troubles: Trouble[]; brandNew: boolean; payoutStatus: 'not_started' | 'in_progress' | 'verified' | 'failed'; payoutProvider: 'stripe' | 'xendit';
-  currency: Currency; released: number; held: number; heldFor: number; coach: Coach | null; reviews: Review[]; listings: Listing[]; nextFree: Date | null;
+  currency: Currency; released: number; held: number; heldFor: number; coach: Coach | null; reviews: Review[]; listings: Listing[]; /** Sessions done towards dropping the New coach label. Null once it has. */ progress: number | null; nextFree: Date | null;
 };
 const REVIEWS = 3;
 
@@ -36,8 +36,8 @@ export async function getCoachDay(who: string, username: string, now = new Date(
       // Money still held is worked out as it will be paid: at the price and the rate fixed on each booking.
       const money = await tx<{ status: string; price: number; rate: number; paid: number | null }[]>`
         select status, price, commission_rate::float8 as rate, coach_payout as paid from bookings where coach_id = ${who} and (coach_payout > 0 or status in ('confirmed', 'in_session', 'pending_confirmation', 'disputed'))`;
-      const [me] = await tx<{ currency: string; payoutStatus: CoachDay['payoutStatus']; payoutProvider: CoachDay['payoutProvider']; any: boolean }[]>`
-        select a.currency, c.payout_status as "payoutStatus", c.payout_provider as "payoutProvider", exists (select from bookings b where b.coach_id = c.id and b.status not in ('pending_payment', 'expired')) as any from coaches c join accounts a on a.id = c.id where c.id = ${who}`;
+      const [me] = await tx<{ currency: string; payoutStatus: CoachDay['payoutStatus']; payoutProvider: CoachDay['payoutProvider']; progress: number | null; any: boolean }[]>`
+        select a.currency, c.payout_status as "payoutStatus", c.payout_provider as "payoutProvider", case when c.new_coach_until is null then c.new_coach_progress end as progress, exists (select from bookings b where b.coach_id = c.id and b.status not in ('pending_payment', 'expired')) as any from coaches c join accounts a on a.id = c.id where c.id = ${who}`;
       return { bookings: [...bookings], disputes: [...disputes], money: [...money], me: me! };
     }),
     getCoaches(who, username), getProfileExtras(who, who, REVIEWS), getHours(who, [who]), getListings(who), getReference(who),
@@ -52,7 +52,7 @@ export async function getCoachDay(who: string, username: string, now = new Date(
   ].sort((a, b) => +a.by - +b.by);
   const heldRows = money.filter((m) => m.paid === null), h = hours.get(who)!;
   return {
-    todo, troubles, coming: take((b) => ['confirmed', 'in_session'].includes(b.status) && b.startsAt > now), brandNew: !me.any, payoutStatus: me.payoutStatus, payoutProvider: me.payoutProvider,
+    todo, troubles, coming: take((b) => ['confirmed', 'in_session'].includes(b.status) && b.startsAt > now), brandNew: !me.any, payoutStatus: me.payoutStatus, payoutProvider: me.payoutProvider, progress: me.progress,
     currency: currencies.get(me.currency)!, released: money.reduce((n, m) => n + (m.paid ?? 0), 0), held: heldRows.reduce((n, m) => n + payout(m.price, m.rate).payout, 0), heldFor: heldRows.length,
     coach: coach ?? null, reviews, listings, nextFree: coach ? freeTimes(h.weekly, coach.zone, h.taken, now, 1)[0] ?? null : null,
   };

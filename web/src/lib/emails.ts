@@ -1,4 +1,4 @@
-import { REJECTIONS, type Rejection } from './application';
+import { NEW_COACH_SESSIONS, REJECTIONS, type Rejection } from './application';
 import { formatExact, payout, type Currency } from './money';
 import { reasonName, type About, type Reason } from './reasons';
 import { formatClock, formatDay, formatSession, formatTime, inWords, joinOpensAt, LIMITS, zoneName } from './time';
@@ -15,6 +15,7 @@ export type Letter = { subject: string; lines: string[]; facts?: [string, string
 type Input = { kind: string; data: Record<string, string>; zone: string; now: Date; b?: Facts; request?: Request; report?: Told; returned?: { amount: number; currency: Currency } };
 
 const LINK = 'If you didn’t ask for this, you can ignore this email.';
+const WRONG = `If you think this is a mistake, write to ${SUPPORT_EMAIL}.`;
 const BANK = 'It can take up to 10 working days to show, depending on your bank.';
 
 /** Null when the email no longer makes sense, such as a reminder for a session that was cancelled. */
@@ -39,6 +40,16 @@ export function compose({ kind, data, zone, now, b, request, report, returned }:
     case 'listing_approved': return { subject: `${data.game} is on your profile`, lines: [`The team has checked your rank, ${data.rank}. Gamers can now book you for ${data.game} at the price you set.`], button: 'View your games', path };
     case 'rank_approved': return { subject: `Your new ${data.game} rank is on your profile`, lines: [`The team has checked it, and gamers now see ${data.rank}.`], button: 'View your games', path };
     case 'listing_declined': case 'rank_declined': return { subject: kind === 'rank_declined' ? `Your new ${data.game} rank wasn’t approved` : `${data.game} wasn’t added to your profile`, lines: [REJECTIONS[data.reason as Rejection] ?? '', ...(data.note ? [`From the team: “${data.note}”`] : []), kind === 'rank_declined' ? 'Gamers still see the rank you had before. You can send the new one again with other screenshots.' : 'You can send it again with other screenshots. The rest of your profile hasn’t changed.'].filter(Boolean), button: 'Send it again', path };
+    case 'new_coach_dropped': return { subject: 'Your New coach label has dropped', lines: [`You’ve completed ${NEW_COACH_SESSIONS} sessions, so gamers no longer see “New coach” beside your name. It won’t come back.`], button: 'View your profile', path };
+    // Decisions by the team. The reason is always theirs.
+    case 'reliability_warning': return data.as === 'coach'
+      ? { subject: 'A warning about your coaching', lines: [`From the team: “${data.note}”`, `Not showing up, or cancelling less than ${inWords(LIMITS.rescheduleUntil)} before the start, leaves a gamer without the session they paid for. If it keeps happening, we may suspend your coach profile.`, WRONG], button: 'View your coach sessions', path }
+      : { subject: 'A warning about your sessions', lines: [`From the team: “${data.note}”`, `Not showing up, or cancelling less than ${inWords(LIMITS.fullRefundUntil)} before the start, leaves a coach waiting for you. If it keeps happening, we may suspend your account.`, WRONG], button: 'View your sessions', path };
+    case 'coach_suspended': return { subject: 'Your coach profile is suspended', lines: [`From the team: “${data.note}”`, 'Gamers can’t see your profile or book you. Sessions that are already booked still go ahead, unless we email you that they’re cancelled. You can still book sessions as a gamer.', WRONG], button: 'View your coach sessions', path };
+    case 'coach_restored': return { subject: 'You can coach on Harbourly again', lines: ['Your coach profile isn’t suspended any more. Gamers can see it and book you. Check that your hours are still right.'], button: 'Go to your Coach dashboard', path };
+    case 'account_suspended': return { subject: 'Your Harbourly account is suspended', lines: [`From the team: “${data.note}”`, 'You can’t use Harbourly for now. Any sessions you had coming up are cancelled, and what was paid for them is refunded in full.', WRONG] };
+    case 'account_closed': return { subject: 'Your Harbourly account is closed', lines: [`From the team: “${data.note}”`, 'You can’t use Harbourly any more, and this is permanent. Any sessions you had coming up are cancelled, and what was paid for them is refunded in full.', WRONG] };
+    case 'account_restored': return { subject: 'You can use Harbourly again', lines: ['Your account isn’t suspended any more. Sessions that were cancelled don’t come back, but you can book new ones.'], button: 'Log in', path };
     case 'application_closed': return { subject: 'Your coach application was closed', lines: ['The team has looked at your application, and you can’t coach on Harbourly. You can’t apply again. You can still book sessions as a gamer.', `If you think this is a mistake, write to ${SUPPORT_EMAIL}.`] };
   }
   if (!b) return null;
@@ -73,6 +84,7 @@ export function compose({ kind, data, zone, now, b, request, report, returned }:
     case 'move_declined': return ahead ? { subject: `${name} declined your new times`, facts, lines: ['None of the times you offered worked, so the session stays when it is.'], button: 'View session', path } : null;
     case 'move_expired': return ahead ? { subject: `${name} didn’t reply about moving your session`, facts, lines: ['Your request has run out, so the session stays when it is.'], button: 'View session', path } : null;
     case 'booking_cancelled': {
+      if (b.cancelledBy === 'harbourly') return { subject: `Your session with ${name} was cancelled`, facts: coach ? facts : [...facts, ['Refund', money(b.refund ?? 0)]], lines: coach ? [`The Harbourly team cancelled it, and ${name} is refunded in full. It doesn’t count against you.`] : ['The Harbourly team cancelled it. You’re refunded in full, including the platform fee. We’re sorry for the change of plans.', `The refund goes to the way you paid. ${BANK}`], button: 'View session', path };
       const byMe = b.cancelledBy === (coach ? 'coach' : 'gamer'), half = !!b.coachPayout, subject = byMe ? `You cancelled your session with ${name}` : `${name} cancelled your session`;
       if (!coach) return { subject, facts: [...facts, ['Refund', money(b.refund ?? 0)]], lines: [half ? `You cancelled inside the last hour, so half of ${name}’s price goes back to you and the platform fee is kept.` : 'You’re refunded in full, including the platform fee.', `The refund goes to the way you paid. ${BANK}`], button: byMe ? 'View session' : 'Browse coaches', path: byMe ? path : '/coaches' };
       return { subject, facts: half ? [...facts, ['Your payout', money(b.coachPayout!)]] : facts, lines: [half ? `${name} cancelled inside the last hour, so you’re paid half your price, less Harbourly’s commission.` : `${name} is refunded in full${byMe ? '' : ', and the time is free for others to book'}.`], button: 'View session', path };

@@ -1,4 +1,4 @@
-# For the team: applications, reports and stuck money
+# For the team: applications, reports, people and stuck money
 
 Run these in Supabase, in the `harbourly-web` project's SQL Editor. Each one does the whole job in one go: it moves the booking, sends the money and writes the emails. **Never change a booking, report or transfer by editing its row.** Every function answers with what it did, or says why it won't.
 
@@ -68,6 +68,29 @@ select team.split  ('REPORT-ID');                                    -- only whe
 select team.look_into('REPORT-ID');                                  -- optional: they see "Under review"
 select team.answer   ('REPORT-ID', 'The second charge was a hold. Your bank lets go of it within 5 days.');
 ```
+
+## People who keep letting others down
+
+```sql
+select * from team.flags;                                                        -- people to decide about, the latest first
+select * from team.incidents where who = 'USERNAME' order by happened_at desc;   -- each thing that counted, with its booking
+```
+
+Someone is flagged after two no-shows or late cancellations, and a coach also after three cancellations of any kind in 30 days. **Nothing happens to them until you decide.** `side` says whether it's about them as a coach or as a gamer. Usually a warning comes first, and a suspension if it happens again after that. Once you've decided, the flag is gone until something new happens.
+
+```sql
+select team.nothing_needed ('USERNAME', 'coach');                                   -- they aren't told
+select team.warn           ('USERNAME', 'coach', 'You missed two sessions in May.'); -- or 'gamer'
+select team.suspend_coach  ('USERNAME', 'You missed a third session.');             -- off the site as a coach; they can still book as a gamer
+select team.lift_coach     ('USERNAME');
+select team.suspend_account('USERNAME', 'Why.');                                    -- shut out of the whole site
+select team.lift_account   ('USERNAME');
+```
+
+- **They read the reason**, so write it to them, and never say who reported them.
+- Suspending a coach leaves sessions that are already booked. The answer says how many there are. To cancel them too, with a full refund to each gamer: `select team.call_off('USERNAME', 'coach');`
+- Suspending a whole account calls off everything they had coming up, and refunds it in full. Sessions that are over are still paid or settled as usual.
+- Scamming, or predatory or grooming conduct, is a permanent ban at once: `select team.suspend_account('USERNAME', 'Why.', for_good => true);` It can't be undone.
 
 ## Stuck money
 
