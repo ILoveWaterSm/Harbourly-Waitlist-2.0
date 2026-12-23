@@ -1,4 +1,5 @@
 import { formatExact, payout, type Currency } from './money';
+import { reasonName, type About, type Reason } from './reasons';
 import { formatClock, formatDay, formatSession, formatTime, inWords, joinOpensAt, LIMITS, zoneName } from './time';
 import { SUPPORT_EMAIL } from './terms';
 
@@ -8,14 +9,15 @@ export type Facts = {
   releaseAt: Date | null; completedAt: Date | null; reviewed: boolean; cancelledBy: string | null; refund: number | null; coachPayout: number | null;
 };
 export type Request = { status: string; offered: Date[]; replyBy: Date };
+export type Told = { by: 'gamer' | 'coach'; about: About; reason: Reason; description: string; status: string; outcome: string | null; respondBy: Date | null; responded: boolean; note: string | null };
 export type Letter = { subject: string; lines: string[]; facts?: [string, string][]; button?: string; path?: string };
-type Input = { kind: string; data: Record<string, string>; zone: string; now: Date; b?: Facts; request?: Request; returned?: { amount: number; currency: Currency } };
+type Input = { kind: string; data: Record<string, string>; zone: string; now: Date; b?: Facts; request?: Request; report?: Told; returned?: { amount: number; currency: Currency } };
 
 const LINK = 'If you didn’t ask for this, you can ignore this email.';
 const BANK = 'It can take up to 10 working days to show, depending on your bank.';
 
 /** Null when the email no longer makes sense, such as a reminder for a session that was cancelled. */
-export function compose({ kind, data, zone, now, b, request, returned }: Input): Letter | null {
+export function compose({ kind, data, zone, now, b, request, report, returned }: Input): Letter | null {
   const path = data.path;
   switch (kind) {
     case 'verify_email': return { subject: 'Verify your email', lines: [`Open this link to verify your email and carry on setting up your account. It works once, for ${inWords(LIMITS.verifyLink)}.`, LINK], button: 'Verify email', path };
@@ -61,7 +63,34 @@ export function compose({ kind, data, zone, now, b, request, returned }: Input):
       if (!coach) return { subject, facts: [...facts, ['Refund', money(b.refund ?? 0)]], lines: [half ? `You cancelled inside the last hour, so half of ${name}’s price goes back to you and the platform fee is kept.` : 'You’re refunded in full, including the platform fee.', `The refund goes to the way you paid. ${BANK}`], button: byMe ? 'View session' : 'Browse coaches', path: byMe ? path : '/coaches' };
       return { subject, facts: half ? [...facts, ['Your payout', money(b.coachPayout!)]] : facts, lines: [half ? `${name} cancelled inside the last hour, so you’re paid half your price, less Harbourly’s commission.` : `${name} is refunded in full${byMe ? '' : ', and the time is free for others to book'}.`], button: 'View session', path };
     }
-    case 'new_coach_reset': return { subject: 'Your New coach progress was reset', lines: [`You cancelled your session with ${name} less than ${inWords(LIMITS.rescheduleUntil)} before it started. That counts like not showing up, so your progress towards dropping the New coach label starts again from 0.`], button: 'View session', path };
+    case 'report_sent': return report ? {
+      subject: 'We’ve got your report', facts: [...facts, ['Reason', reasonName(report.reason, report.about)]],
+      lines: [`You wrote: “${report.description}”`, ...(report.about === 'payment' ? [`This is between you and Harbourly, so ${name} isn’t involved. We’ll check the payment and email you what we find.`]
+        : [`The payment stays held until this is settled. ${name} can send one response${report.respondBy ? ` until ${formatTime(report.respondBy, zone)}` : ''}.`, report.reason === 'coach_no_show' ? `If ${name} doesn’t respond, you’re refunded in full automatically. If ${name} does, the team decides and emails you both.` : 'Then the team reads both sides and the session chat, and emails you both the outcome.'])],
+      button: 'View session', path } : null;
+    case 'report_received': return report && report.status !== 'resolved' && !report.responded && report.respondBy && report.respondBy > now ? {
+      subject: `${name} reported a problem with your session`, facts: [...facts, ['Reason', reasonName(report.reason, report.about)]],
+      lines: [`You can send one response, with evidence if you have it, until ${formatTime(report.respondBy, zone)}. Read what ${name} wrote first.`,
+        report.reason === 'coach_no_show' ? `If you don’t respond by then, ${name} is refunded in full automatically and you aren’t paid.` : 'After that, the team decides without it. The payment stays held until then.'],
+      button: 'Read and respond', path } : null;
+    case 'report_answered': return report && report.status !== 'resolved' ? { subject: `${name} responded to your report`, facts: [...facts, ['Reason', reasonName(report.reason, report.about)]], lines: ['The Harbourly team now has both sides, and will email you both the outcome. The payment stays held until then.'], button: 'Read the response', path } : null;
+    case 'report_outcome': {
+      if (!report?.outcome) return null;
+      const said = report.note ? [`From the team: “${report.note}”`] : [], end = (subject: string, ...lines: string[]): Letter => ({ subject, facts, lines: [...lines, ...said], button: 'View session', path });
+      switch (report.outcome) {
+        case 'answered': return end('We’ve looked into your payment problem', `You reported: ${reasonName(report.reason, report.about)}.`);
+        case 'refunded': {
+          const silent = report.reason === 'coach_no_show' && !report.responded && !report.note;
+          return coach ? end(`${name} was refunded for your session`, `${silent ? `${name} reported that you didn’t show up, and you didn’t respond in time.` : `The team has settled the problem with your session with ${name}.`} ${name} is refunded in full, so you aren’t paid for it.`)
+            : end(`You’re refunded in full for your session with ${name}`, `${silent ? `${name} didn’t respond to your report in time, so ` : 'The team has settled your report: '}${money(b.refund ?? 0)} is going back to the way you paid, including the platform fee. ${BANK}`);
+        }
+        case 'split': return coach ? end(`You’re paid half for your session with ${name}`, `The team agreed that ${name} didn’t show up. You’re paid ${money(b.coachPayout ?? 0)}: half your price, less Harbourly’s commission.`)
+          : end(`Half the price of your session with ${name} is refunded`, `The team agreed that you didn’t show up, so ${name} is paid half their price for keeping the time free. ${money(b.refund ?? 0)} is going back to the way you paid. The platform fee isn’t refunded. ${BANK}`);
+        default: return coach ? end(`You’re paid for your session with ${name}`, `The team has settled the problem with your session, and your payout of ${money(b.coachPayout ?? 0)} is on its way.`)
+          : end(`The payment for your session was released to ${name}`, `The team has settled the problem, and ${name} is paid. You can still leave a review for ${inWords(LIMITS.review)}.`);
+      }
+    }
+    case 'new_coach_reset': return report ? { subject: 'Your New coach progress was reset', lines: [`A problem with your session with ${name} was settled with a full refund. That counts against your progress towards dropping the New coach label, so it starts again from 0.`], button: 'View session', path } : { subject: 'Your New coach progress was reset', lines: [`You cancelled your session with ${name} less than ${inWords(LIMITS.rescheduleUntil)} before it started. That counts like not showing up, so your progress towards dropping the New coach label starts again from 0.`], button: 'View session', path };
   }
   return null;
 }

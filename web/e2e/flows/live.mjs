@@ -99,7 +99,7 @@ export default {
   'a coach who never comes can be reported after 15 minutes; a gamer who never comes, afterwards': async (t) => {
     const { ok, shot, fits, minute, sql } = t, { me, id, g, c, path } = await both(t, 14);
     await g.goto(path); await heading(g, 'Vexa hasn’t joined yet'); await joined(g); ok(await g.getByRole('link', { name: 'Report a no-show' }).count() === 0, 'not yet'); await button(g, 'End session').click(); await text(g, 'You can’t end the session yet'); await button(g, 'Close').click();
-    await minute(g, id, 16); await g.reload(); await heading(g, 'Vexa hasn’t joined'); ok(await g.getByRole('link', { name: 'Report a no-show' }).getAttribute('href') === `/sessions/${id}/report?reason=no-show`, 'reason chosen'); await fits(g); await shot(g, 'live-no-show');
+    await minute(g, id, 16); await g.reload(); await heading(g, 'Vexa hasn’t joined'); ok(await g.getByRole('link', { name: 'Report a no-show' }).getAttribute('href') === `/sessions/${id}/report?reason=no-show`, 'reason chosen'); await fits(g); await shot(g, 'live-no-show'); await joined(g);
     // Once a report is filed the session closes for whoever is still there.
     await sql`update bookings set status = 'disputed' where id = ${id}`; await g.waitForURL(`**/sessions/${id}`, { timeout: 12000 }); await heading(g, 'A problem was reported');
     const other = await both(t, 16, 'mirae'); await other.c.goto(other.path); await heading(other.c, /hasn’t joined$/); await text(other.c, 'You’d be paid half your price'); ok(await other.c.getByRole('link', { name: 'Report a no-show' }).count() === 0, 'no button for coaches'); await shot(other.c, 'live-coach-waiting');

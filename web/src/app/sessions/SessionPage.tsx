@@ -15,6 +15,7 @@ import { imageUrl } from '@/lib/images';
 import { getChat } from '@/lib/live';
 import { MOST_OFFERS, stillPossible } from '@/lib/manage';
 import { formatExact, payout, percent, PLATFORM_FEE, settle } from '@/lib/money';
+import { getReports, paymentReportUntil } from '@/lib/reports';
 import { PROVIDER_NAMES } from '@/lib/services/payments';
 import { getSession, sessionPath, tidyHold, type Role, type Session } from '@/lib/sessions';
 import {
@@ -28,6 +29,7 @@ import { Act, AnswerForm, MoveForm } from './forms';
 import { Lines } from './[id]/live/Lines';
 import { Completed, Pending } from './After';
 import { Panel, type Seen } from './Panel';
+import { PaymentProblem, Problem } from './Problem';
 import s from './sessions.module.css';
 
 const find = cache(async (role: Role, id: string) => {
@@ -41,9 +43,9 @@ export async function sessionTitle(role: Role, params: Promise<{ id: string }>):
 
 /** Session detail, for the gamer or the coach. `step` opens cancelling or asking for a new time, where that is still possible. */
 export async function SessionPage({ role, id, step }: { role: Role; id: string; step: unknown }) {
-  const { viewer, b } = await find(role, id), { currencies } = await getReference(viewer.id);
+  const { viewer, b } = await find(role, id), [{ currencies }, reports] = await Promise.all([getReference(viewer.id), getReports(viewer.id, id)]);
   const open = b.status === 'confirmed' && b.request?.status === 'open';
-  const seen: Seen = { b, viewer, role, currency: currencies.get(b.currency)!, now: new Date(), path: sessionPath(role, id) };
+  const seen: Seen = { b, viewer, role, currency: currencies.get(b.currency)!, now: new Date(), path: sessionPath(role, id), reports };
   return (
     <Shell viewer={viewer}>
       <p className={s.back}><TextLink quiet href={role === 'coach' ? '/coach/sessions' : '/sessions'}>Back to {role === 'coach' ? 'Coach sessions' : 'My sessions'}</TextLink></p>
@@ -53,7 +55,7 @@ export async function SessionPage({ role, id, step }: { role: Role; id: string; 
       </div>
       <p className={s.lead}>{b.game}, {formatSession(b.startsAt, viewer.zone)}</p>
       <div className={s.split}>
-        <div className={s.left}><Suspense key={String(step)} fallback={<Card lit><Skeleton w="50%" h={20} /><p className={s.gap}><Skeleton /></p><Skeleton w="70%" /></Card>}><Main {...seen} step={step} /></Suspense>{!AHEAD.includes(b.status) && <Suspense fallback={null}><SavedChat {...seen} /></Suspense>}</div>
+        <div className={s.left}><PaymentProblem {...seen} settled={false} /><Suspense key={String(step)} fallback={<Card lit><Skeleton w="50%" h={20} /><p className={s.gap}><Skeleton /></p><Skeleton w="70%" /></Card>}><Main {...seen} step={step} /></Suspense><PaymentProblem {...seen} settled />{!AHEAD.includes(b.status) && <Suspense fallback={null}><SavedChat {...seen} /></Suspense>}</div>
         <aside className={s.side}><Facts {...seen} /><Money {...seen} /></aside>
       </div>
     </Shell>
@@ -194,7 +196,7 @@ async function Move({ b, viewer, role, now, path }: Seen) {
 
 /** Every status but Confirmed. */
 function Other({ step, ...seen }: Seen & { step: unknown }) {
-  const { b, viewer, role, now, currency } = seen;
+  const { b, viewer, role, now, currency } = seen, report = seen.reports.find((r) => r.about === 'session');
   const zone = viewer.zone, gamer = role === 'gamer', money = (n: number) => formatExact(n, currency), when = formatTime(b.startsAt, zone);
   const again = <ButtonLink look="secondary" href={bookHref(b.username, b.gameId)}>Book another time with {b.name}</ButtonLink>, browse = <ButtonLink look="secondary" href="/coaches">Browse coaches</ButtonLink>;
   switch (b.status) {
@@ -231,9 +233,9 @@ function Other({ step, ...seen }: Seen & { step: unknown }) {
     );
     case 'pending_confirmation': return <Pending {...seen} step={step} />;
     case 'completed': return <Completed {...seen} />;
-    case 'disputed': return <Panel title="A problem was reported"><p>The payment stays held while the Harbourly team looks into it. You’ll both get an email with the outcome.</p></Panel>;
-    case 'refunded': return <Panel title="The problem is settled"><p>{gamer ? `You’re refunded in full: ${money(b.refund ?? 0)}.` : `${b.name} was refunded in full.`}</p>{gamer && <div className={s.buttons}>{browse}</div>}</Panel>;
-    default: return <Panel title="The problem is settled"><p>The price was split in half. {gamer ? `You’re refunded ${money(b.refund ?? 0)}.` : `Your payout is ${money(b.payout ?? 0)}.`}</p></Panel>;
+    case 'disputed': return report ? <Problem {...seen} r={report} /> : <Panel title="A problem was reported"><p>The payment stays held while the Harbourly team looks into it. You’ll both get an email with the outcome.</p></Panel>;
+    case 'refunded': return report ? <Problem {...seen} r={report} /> : <Panel title="The problem is settled"><p>{gamer ? `You’re refunded in full: ${money(b.refund ?? 0)}.` : `${b.name} was refunded in full.`}</p>{gamer && <div className={s.buttons}>{browse}</div>}</Panel>;
+    default: return report ? <Problem {...seen} r={report} /> : <Panel title="The problem is settled"><p>The price was split in half. {gamer ? `You’re refunded ${money(b.refund ?? 0)}.` : `Your payout is ${money(b.payout ?? 0)}.`}</p></Panel>;
   }
 }
 
@@ -255,7 +257,8 @@ function Facts({ b, viewer, role, now }: Seen) {
   );
 }
 
-function Money({ b, viewer, role, currency }: Seen) {
+function Money({ b, viewer, role, currency, now, path, reports }: Seen) {
+  const until = paymentReportUntil(b, role, reports), mayReport = !!until && now < until && reports.every((r) => r.status === 'resolved');
   const money = (n: number) => formatExact(n, currency), own = payout(b.price, b.rate), unpaid = b.status === 'pending_payment' || b.status === 'expired';
   const held = ['confirmed', 'in_session', 'pending_confirmation'].includes(b.status);
   return (
@@ -288,6 +291,7 @@ function Money({ b, viewer, role, currency }: Seen) {
           {b.status === 'disputed' && <p>Held while the problem is looked into.</p>}
           {!!b.payout && !held && <p>{b.paidOutAt ? `Sent to your ${PROVIDER_NAMES[b.provider]} account on ${formatDay(b.paidOutAt, viewer.zone)}.` : `On its way to your ${PROVIDER_NAMES[b.provider]} account.`}</p>}
         </>}
+        {mayReport && <p>Something wrong with the payment? You can report it until {formatDay(until, viewer.zone)}. <TextLink href={`${path}/report`}>Report a problem</TextLink></p>}
       </div>
     </Card>
   );

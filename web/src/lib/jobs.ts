@@ -6,8 +6,10 @@ import { closeCalls, endSessions, startSessions } from './live';
 import { sendEmails } from './mailer';
 import { expireMoves } from './manage';
 import { sendPayouts, sendRefunds } from './transfers';
+import { closeResponses } from './reports';
 import { TERMS_VERSION } from './terms';
 import { LIMITS } from './time';
+import { dropUnused } from './uploads';
 
 const ms = (n: number) => db()`${n} * interval '1 millisecond'`;
 
@@ -42,7 +44,7 @@ export async function runJobs() {
   const run = (jobs: Record<string, () => Promise<unknown>>) => Promise.all(Object.entries(jobs).map(async ([name, job]) => {
     try { await job(); } catch (e) { console.error(`Timed job: ${name} failed`, e); failed.push(name); }
   }));
-  await run({ endSessions: () => endSessions(), startSessions, autoRelease, writeReminders, expireMoves, tellTerms });
-  await run({ runOutAll, sendRefunds, sendPayouts, closeCalls, sendEmails: () => sendEmails() });
+  await run({ endSessions: () => endSessions(), startSessions, autoRelease, closeResponses, writeReminders, expireMoves, tellTerms });
+  await run({ runOutAll, sendRefunds, sendPayouts, closeCalls, dropUnused, sendEmails: () => sendEmails() });
   return failed;
 }

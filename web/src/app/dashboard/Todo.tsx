@@ -71,7 +71,16 @@ function Item({ t, first, level, zone, now, currencies }: Props & { t: Todo; fir
         <p>Confirm it and {b.name} is paid. If something went wrong, report a problem instead and the payment stays held.</p>
         <Who b={b} zone={zone} />
         <p>{b.name} is paid automatically on <b>{formatTime(t.by, zone)}</b>, <TimeLeft left={t.by.getTime() - now.getTime()} /> from now.</p>
-        <div className={s.buttons}><ButtonLink look={look} href={`${view}?step=confirm`}>Confirm session</ButtonLink><ButtonLink look="secondary" href={view}>View session</ButtonLink></div>
+        <div className={s.buttons}><ButtonLink look={look} href={`${view}?step=confirm`}>Confirm session</ButtonLink><ButtonLink look="secondary" href={`${view}/report`}>Report a problem</ButtonLink></div>
+      </>
+    );
+    case 'respond': return (
+      <>
+        <Head title={`${b.name} reported a problem`} status={b.status} level={level} />
+        <p>{t.reason}. You can send one response before the team decides. The payment stays held until then.</p>
+        <Who b={b} zone={zone} />
+        <p>Respond by <b>{formatTime(t.by, zone)}</b>, <TimeLeft left={t.by.getTime() - now.getTime()} /> from now. After that, the team decides without it.</p>
+        <div className={s.buttons}><ButtonLink look={look} href={`${view}/respond`}>Read and respond</ButtonLink><ButtonLink look="secondary" href={view}>View session</ButtonLink></div>
       </>
     );
     case 'move': return (

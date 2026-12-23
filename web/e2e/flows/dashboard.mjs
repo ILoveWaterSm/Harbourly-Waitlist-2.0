@@ -3,7 +3,7 @@ const heading = (p, name, level = 1) => p.getByRole('heading', { level, name }).
 const text = (p, words) => p.getByText(words).first().waitFor();
 const state = (p, value) => p.context().addCookies([{ name: 'test-state', value, url: new URL(p.url()).origin }]);
 const GREETING = (me) => new RegExp(`^Good (morning|afternoon|evening), ${me}$`);
-const dispute = (sql, id, more = {}) => sql`insert into disputes ${sql({ booking_id: id, filed_by: 'gamer', about: 'session', reason: 'Session ended early', description: 'It ended early.', respond_by: new Date(Date.now() + 30 * 36e5), ...more })}`;
+const dispute = (sql, id, more = {}) => sql`insert into disputes ${sql({ booking_id: id, filed_by: 'gamer', about: 'session', reason: 'ended_early', description: 'It ended early.', respond_by: new Date(Date.now() + 30 * 36e5), ...more })}`;
 const titles = (p, where = 'main') => p.locator(`${where} h3`).allInnerTexts();
 
 export default {

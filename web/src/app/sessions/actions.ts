@@ -6,8 +6,9 @@ import { confirmSession, LONGEST_REVIEW, postReview } from '@/lib/after';
 import { allowed } from '@/lib/limits';
 import { answerMove, askToMove, cancelBooking, keepTime, withdrawMove, type Outcome } from '@/lib/manage';
 import { safely } from '@/lib/safely';
+import { fileReport, LONGEST_REPORT, respond, type Filed } from '@/lib/reports';
 import { sessionPath, type Role } from '@/lib/sessions';
-import { requireViewer } from '@/lib/viewer';
+import { clock, requireViewer } from '@/lib/viewer';
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 /** Who is asking, and the session's page. The role only decides which page they go back to; what they may do is checked against the booking. */
@@ -87,5 +88,38 @@ export async function review(id: string, _: FormState, form: FormData): Promise<
     const done = await postReview(who, id, stars, body || null);
     refresh();
     return done ? {} : MOVED_ON;
+  });
+}
+
+const LONG = (n: number) => `Keep it to ${LONGEST_REPORT.toLocaleString('en-GB')} characters. This is ${n.toLocaleString('en-GB')}.`;
+const NOT_SENT: Record<Exclude<Filed, 'done'>, FormState> = { gone: MOVED_ON, files: { error: 'One of your files can’t be used any more. Remove it and add it again.' } };
+/** What was written and which files came with it. */
+const written = (form: FormData) => ({ text: String(form.get('text') ?? '').replace(/\r\n/g, '\n').replaceAll('\0', '').trim(), files: form.getAll('file').map(String) });
+async function mayReport(role: Role, id: string) {
+  if (!UUID.test(id)) redirect('/dashboard');
+  const path = sessionPath(role === 'coach' ? 'coach' : 'gamer', id), viewer = await requireViewer(path);
+  return { path, who: viewer.id, ok: await allowed(['report', viewer.id]) };
+}
+export async function report(role: Role, id: string, _: FormState, form: FormData): Promise<FormState> {
+  return safely<FormState>(async () => {
+    const { path, who, ok } = await mayReport(role, id), { text, files } = written(form), reason = String(form.get('reason') ?? '');
+    if (!ok) return BUSY;
+    const fields = { ...(!reason && { reason: 'Choose what went wrong.' }), ...(!text ? { text: 'Describe what happened, so the team can look into it.' } : text.length > LONGEST_REPORT && { text: LONG(text.length) }) };
+    if (Object.keys(fields).length) return { fields };
+    const done = await fileReport(who, id, reason, text, files, await clock());
+    if (done === 'done') redirect(`${path}/report`);
+    if (done === 'gone') refresh();
+    return NOT_SENT[done];
+  });
+}
+export async function answerReport(role: Role, id: string, _: FormState, form: FormData): Promise<FormState> {
+  return safely<FormState>(async () => {
+    const { path, who, ok } = await mayReport(role, id), { text, files } = written(form);
+    if (!ok) return BUSY;
+    if (!text || text.length > LONGEST_REPORT) return { fields: { text: text ? LONG(text.length) : 'Say what happened from your side.' } };
+    const done = await respond(who, id, text, files);
+    if (done === 'done') redirect(`${path}/respond`);
+    if (done === 'gone') refresh();
+    return NOT_SENT[done];
   });
 }

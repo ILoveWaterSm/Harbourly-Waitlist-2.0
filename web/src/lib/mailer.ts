@@ -1,6 +1,6 @@
 import 'server-only';
 import { db } from './db';
-import { compose, layout, type Facts, type Request } from './emails';
+import { compose, layout, type Facts, type Request, type Told } from './emails';
 import type { Currency } from './money';
 import { email } from './services/email';
 import { siteUrl } from './services/standin';
@@ -38,7 +38,7 @@ export async function sendEmails(most = 200) {
   return sent;
 }
 
-async function facts(data: Record<string, string>): Promise<{ b?: Facts; request?: Request; returned?: { amount: number; currency: Currency } }> {
+async function facts(data: Record<string, string>): Promise<{ b?: Facts; request?: Request; report?: Told; returned?: { amount: number; currency: Currency } }> {
   if (!data.booking) return {};
   const sql = db(), money = (code: ReturnType<typeof sql>) => sql`json_build_object('code', ${code}, 'symbol', m.symbol, 'minorDigits', m.minor_digits, 'displayStep', m.display_step, 'perSgd', m.per_sgd)`;
   const [b] = await sql<Facts[]>`
@@ -47,6 +47,7 @@ async function facts(data: Record<string, string>): Promise<{ b?: Facts; request
     from bookings b join games g on g.id = b.game_id join currencies m on m.code = b.currency join coaches c on c.id = b.coach_id
     join accounts ca on ca.id = b.coach_id join accounts ga on ga.id = b.gamer_id where b.id = ${data.booking}`;
   const [request] = data.request ? await sql<Request[]>`select status, offered, expires_at as "replyBy" from reschedules where id = ${data.request}` : [];
+  const [report] = data.report ? await sql<Told[]>`select filed_by as by, about, reason, description, status, outcome, respond_by as "respondBy", responded_at is not null as responded, team_note as note from disputes where id = ${data.report}` : [];
   const [returned] = data.payment ? await sql<{ amount: number; currency: Currency }[]>`select p.amount, ${money(sql`m.code`)} as currency from payments p join currencies m on m.code = p.currency where p.id = ${data.payment}` : [];
-  return { b, request, returned };
+  return { b, request, report, returned };
 }

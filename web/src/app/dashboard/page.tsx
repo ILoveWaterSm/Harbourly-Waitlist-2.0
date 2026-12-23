@@ -80,7 +80,7 @@ function Reported({ p, zone, now }: { p: Problem; zone: string; now: Date }) {
       <Head title={p.reason} status={p.b.status} level={3} />
       <Who b={p.b} zone={zone} />
       <p>{STAGE[p.status]} Sent {formatTime(p.sentAt, zone)}.</p>
-      {waiting && <p>No response from {p.b.name} yet. They can answer until <b>{formatTime(waiting, zone)}</b>, <TimeLeft left={waiting.getTime() - now.getTime()} /> from now. After that, the team decides without it.</p>}
+      {waiting && <p>No response from {p.b.name} yet. They can answer until <b>{formatTime(waiting, zone)}</b>, <TimeLeft left={waiting.getTime() - now.getTime()} /> from now. After that, {p.noShow ? 'you’re refunded in full automatically.' : 'the team decides without it.'}</p>}
       <div className={s.buttons}><ButtonLink look="secondary" href={sessionPath('gamer', p.b.id)}>View session</ButtonLink></div>
     </>
   );

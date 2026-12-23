@@ -42,3 +42,6 @@ create table standin.calls (
 
 -- The coaches' side of the payment stand-in: what was sent to whom.
 create table standin.payouts (id uuid primary key, account text not null, amount int not null, currency text not null, state text not null default 'sent');
+
+-- What the stand-in for Supabase Storage keeps (src/lib/services/files.standin.ts).
+create table standin.files (path text primary key, mime text not null, body bytea not null, stored_at timestamptz not null default now());

@@ -84,7 +84,7 @@ Stage 6, live session
 
 Stage 7, after the session
 - [x] Confirm, auto-release, payout; reviews
-- [ ] Report a problem, responses from either side, evidence, outcomes
+- [x] Report a problem, responses from either side, evidence, outcomes
 - [ ] Team functions for refund, release and split; independent review
 - [ ] **Stop: the owner walks the whole path**
 
