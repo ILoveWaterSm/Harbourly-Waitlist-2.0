@@ -15,6 +15,16 @@ How the webapp is built, one small slice at a time. **A new session starts here:
 
 At the end of a stage, run the whole check, then hand over to a new session for the next stage. **Stop for the owner after stages 2, 7 and 9**, with screenshots. No parallel agents. One independent review of the diff at the end of stages 4, 7 and 8 (money and private data).
 
+## Handing over
+
+When a stage is done, everything is pushed and GitHub's check is green, and no owner stop is due:
+
+1. Update the ticks, "Decided while building", "Waiting on the owner" and "Stuck".
+2. Start the next stage with the `create_session` tool: this repository, `source_revision` and `outcome_branch` both set to the working branch, and a short prompt that names the stage and points to this file. Start one session only, then stop pushing.
+3. If that tool is missing or refused, tell the owner in one line which stage is next.
+
+Tell the owner in a few plain sentences what works now. At an owner stop, don't start the next stage: send screenshots and ask.
+
 ## Rules that don't bend
 
 - If the spec is unclear, take the simplest reading, note it under "Decided while building", carry on.
@@ -47,7 +57,7 @@ Stage 1, foundation
 Stage 2, find a coach
 - [x] Browse coaches: filters, sorting, converted prices, next free time, load more, empty and error
 - [x] Coach profile: about, showcase, games, availability, reviews, own profile, not found
-- [ ] **Stop: the owner reviews the look**
+- [x] **Stop: the owner reviews the look** (approved 23 Dec 2026)
 
 Stage 3, accounts
 - [ ] Sign up, verify email, log in, log out, Google, forgot and reset password
@@ -108,6 +118,12 @@ Stage 10, debut
 - A review with no words shows its stars only. The profile's preview mode comes with coach settings in Stage 9.
 - "Edit profile" links to `/coach/profile`, which Stage 9 builds.
 - Showcase test images are in `web/public/test`. Uploaded images will need `NEXT_PUBLIC_IMAGES_URL` set (Stage 8).
+
+## Waiting on the owner
+
+- Preview link: a Vercel project with root folder `web`.
+- Database: permission to turn the paused Singapore Supabase project ("harbourly") back on. Don't restore it, or touch any Supabase project, without a yes.
+- Stripe and Xendit applications; Google sign-in, Twilio and LiveKit accounts, at their stages.
 
 ## Stuck
 
