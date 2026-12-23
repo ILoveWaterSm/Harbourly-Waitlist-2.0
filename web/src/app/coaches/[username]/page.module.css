@@ -1,0 +1,61 @@
+.back { margin-bottom: var(--space-4); }
+.muted { color: var(--muted); }
+.banner { height: 148px; background: #13233c80; }
+.banner img { width: 100%; height: 100%; object-fit: cover; }
+.head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 var(--space-5); padding: var(--space-5) var(--space-6) var(--space-6); }
+.avatar { margin-top: -60px; align-self: start; border-radius: 50%; box-shadow: 0 0 0 5px var(--surface); }
+.who { display: grid; gap: 5px; justify-items: start; }
+.name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); overflow-wrap: anywhere; }
+.place { display: flex; align-items: center; gap: var(--space-2); color: var(--ink-sub); }
+.book { display: flex; align-items: center; align-self: start; gap: var(--space-5); }
+.own { display: grid; gap: 4px; align-content: start; max-width: 34ch; }
+
+/* On a phone: about, showcase, games, availability, reviews. On a computer availability sits at the side. */
+.body { display: grid; grid-template: "main side" auto "reviews side" 1fr / minmax(0, 1fr) 320px; gap: var(--space-14) var(--space-10); margin-top: var(--space-10); }
+.main { grid-area: main; display: grid; gap: var(--space-14); align-content: start; min-width: 0; }
+.side { grid-area: side; }
+.side > * { position: sticky; top: calc(var(--nav) + 24px); }
+.reviews { grid-area: reviews; align-content: start; }
+.section { display: grid; gap: var(--space-4); min-width: 0; }
+.sectionHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-4); }
+.bio { max-width: 62ch; color: var(--ink-soft); font: var(--text-body-lg); white-space: pre-line; overflow-wrap: anywhere; }
+.failed { margin-top: var(--space-8); }
+
+.game { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 250px); gap: var(--space-4) var(--space-8); padding: var(--space-6); }
+.game + .game, .review + .review { border-top: 1px solid var(--line); }
+.rank { margin-top: 4px; font-weight: 600; font-size: 16px; }
+.credentials { display: grid; gap: 4px; margin-top: var(--space-3); padding-left: 18px; color: var(--ink-sub); list-style: disc; }
+.credentials ::marker { color: var(--subtle); }
+.cost { display: grid; gap: var(--space-3); align-content: start; justify-items: end; text-align: right; }
+
+.review { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-4); padding: var(--space-5) 0; }
+.review:first-child { padding-top: var(--space-2); }
+.reviewer { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-3); }
+.reviewer b { font-weight: 600; font-size: 15px; }
+.words { max-width: 66ch; margin-top: var(--space-2); color: var(--ink-soft); font-size: 15.5px; overflow-wrap: anywhere; }
+
+.sideTitle { font: var(--text-h3); }
+.next { margin-top: var(--space-2); color: var(--muted); }
+.next b { color: var(--ink); font-weight: 600; }
+.days { margin: var(--space-4) 0; }
+.days li { display: flex; justify-content: space-between; padding: 9px 0; border-top: 1px solid var(--line); }
+.none { color: var(--faint); }
+.hint { margin-bottom: var(--space-4); color: var(--muted); font-size: 13.5px; }
+
+@media (max-width: 1180px) {
+  .body { grid-template: "main" auto "side" auto "reviews" auto / minmax(0, 1fr); gap: var(--space-10); }
+  .main { gap: var(--space-10); }
+  .side > * { position: relative; top: 0; }
+}
+@media (max-width: 760px) {
+  .banner { height: 96px; }
+  .head { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); padding: var(--space-4) var(--space-5) var(--space-5); }
+  .avatar { justify-self: start; margin-top: -60px; }
+  .book { display: grid; gap: var(--space-3); }
+  .own { max-width: none; }
+}
+@media (max-width: 640px) {
+  .body { margin-top: var(--space-8); }
+  .game { grid-template-columns: minmax(0, 1fr); padding: var(--space-5); }
+  .cost { justify-items: stretch; text-align: left; }
+}

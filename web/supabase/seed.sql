@@ -90,3 +90,18 @@ insert into reviews (booking_id, coach_id, gamer_id, game_id, stars, body, creat
          case when (n * 7) % reviews < round((5 - rating) * reviews) then 4 else 5 end,
          (select body from review_text r where r.n = (s.n + length(s.username)) % 11), s.at + interval '6 hours'
   from s;
+
+-- Showcase images and a banner. Drawn for testing, kept in public/test. Kairo has five, Vexa one, everyone else none.
+create temp table showcase_list (username text, position int, file text, caption text);
+insert into showcase_list values
+  ('kairo.gg', 1, 'season', 'End of season: Mythical Glory, 85 stars'), ('kairo.gg', 2, 'map', 'The first rotation I teach every jungler'),
+  ('kairo.gg', 3, 'notes', 'Notes I share after a first session'), ('kairo.gg', 4, 'bracket', null),
+  ('kairo.gg', 5, 'scores', 'Hardpoint win from a scrim last month'), ('vexa', 1, 'aim', 'Immortal 2 at the end of this act');
+with u as (
+  insert into uploads (owner_id, kind, path, mime, bytes, file_name, check_status)
+    select md5('harbourly:' || username)::uuid, 'showcase', '/test/' || file || '.webp', 'image/webp', 15000, file || '.webp', 'passed' from showcase_list
+  returning id, path
+)
+insert into showcase (coach_id, position, upload_id, caption)
+  select md5('harbourly:' || username)::uuid, position, u.id, caption from showcase_list l join u on u.path = '/test/' || l.file || '.webp';
+update coaches set banner_path = '/test/banner.webp' where id = md5('harbourly:kairo.gg')::uuid;

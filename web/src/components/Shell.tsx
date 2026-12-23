@@ -10,8 +10,9 @@ import s from './Shell.module.css';
 
 const HOME = process.env.NEXT_PUBLIC_MARKETING_URL ?? 'https://www.harbourly.gg';
 
-/** Top bar on every page; sidebar when signed in, unless the page asks for `focus` (checkout, forms). */
-export function Shell({ viewer, focus, narrow, children }: { viewer: Viewer | null; focus?: boolean; narrow?: boolean; children: ReactNode }) {
+/** Top bar on every page; sidebar when signed in, unless the page asks for `focus` (checkout, forms).
+ *  `action` means the page has its own green button, so Sign up steps back. */
+export function Shell({ viewer, focus, action, narrow, children }: { viewer: Viewer | null; focus?: boolean; action?: boolean; narrow?: boolean; children: ReactNode }) {
   const side = !!viewer && !focus;
   return (
     <>
@@ -39,7 +40,7 @@ export function Shell({ viewer, focus, narrow, children }: { viewer: Viewer | nu
         ) : (
           <div className={s.right}>
             <ButtonLink look="secondary" small href="/login">Log in</ButtonLink>
-            <ButtonLink small href="/signup">Sign up</ButtonLink>
+            <ButtonLink look={action ? 'secondary' : 'primary'} small href="/signup">Sign up</ButtonLink>
           </div>
         )}
       </header>

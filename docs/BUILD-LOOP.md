@@ -46,7 +46,7 @@ Stage 1, foundation
 
 Stage 2, find a coach
 - [x] Browse coaches: filters, sorting, converted prices, next free time, load more, empty and error
-- [ ] Coach profile: about, showcase, games, availability, reviews, own profile, not found
+- [x] Coach profile: about, showcase, games, availability, reviews, own profile, not found
 - [ ] **Stop: the owner reviews the look**
 
 Stage 3, accounts
@@ -104,6 +104,10 @@ Stage 10, debut
 - Visitors see the currency and time zone of the country they visit from; Singapore when that isn't known or supported.
 - Browse filters and sorts in the server's memory, which is fine for hundreds of coaches. Move it into the database if the list grows past that.
 - The `test-state` cookie (`slow` or `down`) shows loading and error states in tests. It works only where `TEST_LOGIN` does.
+- The profile's header shows at once and the rest loads under it, so an unknown coach is a true "not found" page.
+- A review with no words shows its stars only. The profile's preview mode comes with coach settings in Stage 9.
+- "Edit profile" links to `/coach/profile`, which Stage 9 builds.
+- Showcase test images are in `web/public/test`. Uploaded images will need `NEXT_PUBLIC_IMAGES_URL` set (Stage 8).
 
 ## Stuck
 
