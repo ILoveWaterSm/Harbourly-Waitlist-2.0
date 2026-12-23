@@ -42,6 +42,8 @@ export type Session = {
   coachId: string; username: string; name: string; avatar: string | null; country: string; countryName: string; zone: string;
   /** What the coach was paid, once settled. */
   payout: number | null;
+  /** When it was sent. Null for the gamer. */
+  paidOutAt: Date | null;
   /** The gamer's own money. All null for the coach. */
   fee: number | null; total: number | null; refund: number | null; refundedAt: Date | null; payment: string | null;
   /** The latest request to move it. */
@@ -59,7 +61,7 @@ export async function getSession(who: string, role: Role, id: string): Promise<S
              b.ended_at as "endedAt", b.release_at as "releaseAt", b.completed_at as "completedAt", b.coach_id as "coachId", b.coach_payout as payout,
              ${coach ? tx`p.gamer_username` : tx`p.coach_username`} as username, ${coach ? tx`p.gamer_username` : tx`p.coach_name`} as name, ${coach ? tx`p.gamer_avatar` : tx`p.coach_avatar`} as avatar,
              n.code as country, n.name as "countryName", ${coach ? tx`p.gamer_zone` : tx`p.coach_zone`} as zone,
-             p.platform_fee as fee, p.total, p.gamer_refund as refund, p.refunded_at as "refundedAt", p.payment
+             p.platform_fee as fee, p.total, p.gamer_refund as refund, p.refunded_at as "refundedAt", p.paid_out_at as "paidOutAt", p.payment
       from bookings b join games g on g.id = b.game_id join booking_people p on p.booking_id = b.id join countries n on n.code = ${coach ? tx`p.gamer_country` : tx`p.coach_country`}
       where b.id = ${id} and ${mine(tx, role, who)}`;
     if (!b) return null;

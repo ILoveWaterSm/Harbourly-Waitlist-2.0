@@ -238,7 +238,7 @@ describe('the real services, against a pretend provider', () => {
     if (path.endsWith('/cancel')) return path.includes('ps-open') ? [200, session('CANCELED')] : path.includes('ps-down') ? [500, {}] : [422, { error_code: 'INVALID_SESSION_STATUS' }];
     return [200, session(path.includes('ps-paid') ? 'COMPLETED' : path.includes('ps-old') ? 'EXPIRED' : 'ACTIVE')];
   }, async (port, asked) => {
-    const p = xenditPayments('xnd_test', 'token', `http://127.0.0.1:${port}`);
+    const p = xenditPayments('xnd_test', 'token', 'acc-us', `http://127.0.0.1:${port}`);
     expect(await p.open(order)).toEqual({ ref: 'ps-1', url: 'https://xen.to/x' });
     const sent = JSON.parse(asked[0]!.body);
     expect(sent).toMatchObject({ reference_id: order.id, session_type: 'PAY', mode: 'PAYMENT_LINK', amount: 1961, currency: 'PHP', country: 'PH', cancel_return_url: order.stoppedUrl });

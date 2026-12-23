@@ -4,6 +4,7 @@
   background: none; font: var(--text-button); text-decoration: none; white-space: nowrap; cursor: pointer;
   transition: box-shadow .2s, border-color .2s, background-color .2s, transform .1s;
 }
+@media (max-width: 480px) { .button { max-width: 100%; white-space: normal; line-height: 1.2; text-align: center; } } /* a long name in a button */
 .button:active:not(:disabled) { transform: scale(.97); }
 .primary { background: var(--green); color: var(--green-ink); box-shadow: var(--shadow-cta-rest); }
 .primary:hover:not(:disabled) { box-shadow: var(--shadow-cta); }

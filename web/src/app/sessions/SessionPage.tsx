@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { cache, Suspense, type ReactNode } from 'react';
+import { cache, Suspense } from 'react';
 import { ButtonLink, TextLink } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { HoldClock } from '@/components/HoldClock';
@@ -14,18 +14,20 @@ import { getHours, getReference } from '@/lib/coaches';
 import { imageUrl } from '@/lib/images';
 import { getChat } from '@/lib/live';
 import { MOST_OFFERS, stillPossible } from '@/lib/manage';
-import { formatExact, payout, percent, PLATFORM_FEE, settle, type Currency } from '@/lib/money';
+import { formatExact, payout, percent, PLATFORM_FEE, settle } from '@/lib/money';
 import { PROVIDER_NAMES } from '@/lib/services/payments';
 import { getSession, sessionPath, tidyHold, type Role, type Session } from '@/lib/sessions';
 import {
   canJoin, canOffer, canReschedule, cancelResult, DAY, endOf, formatClock, formatDay, formatSession, formatTime, freeTimes, HOUR, inWords, joinOpensAt, LIMITS, replyBy, weeksOf, zoneDifference, zoneName,
 } from '@/lib/time';
-import { rehearse, requireViewer, type Viewer } from '@/lib/viewer';
+import { rehearse, requireViewer } from '@/lib/viewer';
 import { ChooseAnother } from '../checkout/[bookingId]/forms';
 import { bookHref } from '../coaches/[username]/book/href';
 import { answer, ask, cancel, keep, withdraw } from './actions';
 import { Act, AnswerForm, MoveForm } from './forms';
 import { Lines } from './[id]/live/Lines';
+import { Completed, Pending } from './After';
+import { Panel, type Seen } from './Panel';
 import s from './sessions.module.css';
 
 const find = cache(async (role: Role, id: string) => {
@@ -37,7 +39,6 @@ export async function sessionTitle(role: Role, params: Promise<{ id: string }>):
   return { title: `Session with ${(await find(role, (await params).id)).b.name}` };
 }
 
-type Seen = { b: Session; viewer: Viewer; role: Role; currency: Currency; now: Date; path: string };
 /** Session detail, for the gamer or the coach. `step` opens cancelling or asking for a new time, where that is still possible. */
 export async function SessionPage({ role, id, step }: { role: Role; id: string; step: unknown }) {
   const { viewer, b } = await find(role, id), { currencies } = await getReference(viewer.id);
@@ -65,7 +66,7 @@ async function Main({ step, ...seen }: Seen & { step: unknown }) {
     return <div role="alert"><Blank mascot title="We couldn’t load this session" action={<Retry />}>Something went wrong on our side. Your booking and payment aren’t affected.</Blank></div>;
   }
   const { b, viewer, role, now, path, currency } = seen, zone = viewer.zone, r = b.request, when = formatTime(b.startsAt, zone), gamer = role === 'gamer';
-  if (b.status !== 'confirmed') return <Other {...seen} />;
+  if (b.status !== 'confirmed') return <Other {...seen} step={step} />;
   if (now >= endOf(b.startsAt)) return <Panel title="The session is over"><p>{gamer ? 'In a moment you can say here whether it went ahead.' : `In a moment ${b.name} can confirm it went ahead.`}</p></Panel>;
 
   const open = r?.status === 'open' ? r : null, movable = !b.movedFrom && !open && canReschedule(now, b.startsAt);
@@ -146,9 +147,6 @@ async function SavedChat({ b, viewer }: Seen) {
   return said.length > 0 && <Card as="section"><details className={s.saved}><summary>Session chat</summary><ul><Lines said={said} name={b.name} zone={viewer.zone} /></ul></details></Card>;
 }
 
-function Panel({ title, children }: { title: string; children: ReactNode }) {
-  return <Card lit as="section"><h2 className={s.title}>{title}</h2><div className={s.text}>{children}</div></Card>;
-}
 function Refund({ b, result, money }: { b: Session; result: 'refunded' | 'split'; money: (n: number) => string }) {
   const back = result === 'refunded' ? b.total! : settle.split(b.price, b.rate).gamerRefund;
   return (
@@ -194,8 +192,9 @@ async function Move({ b, viewer, role, now, path }: Seen) {
   );
 }
 
-/** Every status but Confirmed. Stages 6 and 7 add what can be done during and after a session. */
-function Other({ b, viewer, role, now, currency }: Seen) {
+/** Every status but Confirmed. */
+function Other({ step, ...seen }: Seen & { step: unknown }) {
+  const { b, viewer, role, now, currency } = seen;
   const zone = viewer.zone, gamer = role === 'gamer', money = (n: number) => formatExact(n, currency), when = formatTime(b.startsAt, zone);
   const again = <ButtonLink look="secondary" href={bookHref(b.username, b.gameId)}>Book another time with {b.name}</ButtonLink>, browse = <ButtonLink look="secondary" href="/coaches">Browse coaches</ButtonLink>;
   switch (b.status) {
@@ -230,13 +229,8 @@ function Other({ b, viewer, role, now, currency }: Seen) {
         <p>Screen sharing needs a computer. On a phone you can talk, chat and watch.</p>
       </Panel>
     );
-    case 'pending_confirmation': return (
-      <Panel title={gamer ? 'Did the session go ahead?' : `Waiting for ${b.name} to confirm`}>
-        <p>{gamer ? `Confirm it and ${b.name} is paid. If something went wrong, report a problem instead and the payment stays held.` : `You’re paid ${money(payout(b.price, b.rate).payout)} when ${b.name} confirms the session went ahead.`}</p>
-        {b.releaseAt && <p>If {gamer ? 'you do' : `${b.name} does`} nothing, {gamer ? `${b.name} is` : 'you’re'} paid automatically on <b>{formatTime(b.releaseAt, zone)}</b>.</p>}
-      </Panel>
-    );
-    case 'completed': return <Panel title="This session is complete"><p>{gamer ? `${b.name} has been paid. Thanks for letting us know it went ahead.` : `Your payout is ${money(b.payout ?? 0)}.`}</p>{gamer && <div className={s.buttons}>{again}</div>}</Panel>;
+    case 'pending_confirmation': return <Pending {...seen} step={step} />;
+    case 'completed': return <Completed {...seen} />;
     case 'disputed': return <Panel title="A problem was reported"><p>The payment stays held while the Harbourly team looks into it. You’ll both get an email with the outcome.</p></Panel>;
     case 'refunded': return <Panel title="The problem is settled"><p>{gamer ? `You’re refunded in full: ${money(b.refund ?? 0)}.` : `${b.name} was refunded in full.`}</p>{gamer && <div className={s.buttons}>{browse}</div>}</Panel>;
     default: return <Panel title="The problem is settled"><p>The price was split in half. {gamer ? `You’re refunded ${money(b.refund ?? 0)}.` : `Your payout is ${money(b.payout ?? 0)}.`}</p></Panel>;
@@ -275,7 +269,10 @@ function Money({ b, viewer, role, currency }: Seen) {
         </> : held || b.status === 'disputed' ? <>
           <div><dt>Commission ({percent(b.rate)})</dt><dd>−{money(own.commission)}</dd></div>
           <div className={s.total}><dt>Your payout</dt><dd>{money(own.payout)}</dd></div>
-        </> : <div className={s.total}><dt>Your payout</dt><dd>{money(b.payout ?? 0)}</dd></div>}
+        </> : <>
+          {b.status === 'completed' && <div><dt>Commission ({percent(b.rate)})</dt><dd>−{money(own.commission)}</dd></div>}
+          <div className={s.total}><dt>Your payout</dt><dd>{money(b.payout ?? 0)}</dd></div>
+        </>}
       </dl>
       <div className={s.small}>
         {role === 'gamer' ? <>
@@ -283,12 +280,13 @@ function Money({ b, viewer, role, currency }: Seen) {
           {b.status === 'pending_payment' && <p>Not paid yet.</p>}
           {b.status === 'expired' && <p>{b.payment === 'returned' ? 'Your payment is being refunded.' : 'You weren’t charged.'}</p>}
           {held && <p>Held by Harbourly. {b.name} is paid once you confirm the session went ahead.</p>}
+          {b.status === 'completed' && <p>Paid to {b.name}, less Harbourly’s commission.</p>}
           {b.status === 'disputed' && <p>Held while the problem is looked into.</p>}
           {!!b.refund && <p>{b.refundedAt ? `${money(b.refund)} was refunded on ${formatDay(b.refundedAt, viewer.zone)}.` : `${money(b.refund)} is being refunded.`} It can take up to 10 working days to show, depending on your bank.</p>}
         </> : <>
           {held && <p>Held by Harbourly. Paid to your {PROVIDER_NAMES[b.provider]} account when {b.name} confirms, or automatically {inWords(LIMITS.autoRelease)} after the session.</p>}
           {b.status === 'disputed' && <p>Held while the problem is looked into.</p>}
-          {!!b.payout && !held && <p>Paid to your {PROVIDER_NAMES[b.provider]} account.</p>}
+          {!!b.payout && !held && <p>{b.paidOutAt ? `Sent to your ${PROVIDER_NAMES[b.provider]} account on ${formatDay(b.paidOutAt, viewer.zone)}.` : `On its way to your ${PROVIDER_NAMES[b.provider]} account.`}</p>}
         </>}
       </div>
     </Card>

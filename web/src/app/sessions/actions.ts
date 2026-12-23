@@ -2,6 +2,7 @@
 import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
 import type { FormState } from '@/app/(account)/actions';
+import { confirmSession, LONGEST_REVIEW, postReview } from '@/lib/after';
 import { allowed } from '@/lib/limits';
 import { answerMove, askToMove, cancelBooking, keepTime, withdrawMove, type Outcome } from '@/lib/manage';
 import { safely } from '@/lib/safely';
@@ -65,5 +66,26 @@ export async function keep(id: string, request: string, _: FormState): Promise<F
     const { path, who } = await begin('gamer', id);
     if (UUID.test(request)) await keepTime(who, id, request);
     redirect(path);
+  });
+}
+
+export async function confirm(id: string, _: FormState): Promise<FormState> {
+  return safely<FormState>(async () => {
+    const { path, who, ok } = await begin('gamer', id);
+    if (!ok) return BUSY;
+    if (await confirmSession(who, id)) redirect(path);
+    refresh();
+    return MOVED_ON;
+  });
+}
+export async function review(id: string, _: FormState, form: FormData): Promise<FormState> {
+  return safely<FormState>(async () => {
+    const { who } = await begin('gamer', id), stars = Number(form.get('stars')), body = String(form.get('body') ?? '').replace(/\r\n/g, '\n').trim();
+    if (!await allowed(['review', who])) return BUSY;
+    const fields = { ...(![1, 2, 3, 4, 5].includes(stars) && { stars: 'Choose from 1 to 5 stars.' }), ...(body.length > LONGEST_REVIEW && { body: `Keep it to ${LONGEST_REVIEW} characters. This is ${body.length}.` }) };
+    if (Object.keys(fields).length) return { fields };
+    const done = await postReview(who, id, stars, body || null);
+    refresh();
+    return done ? {} : MOVED_ON;
   });
 }

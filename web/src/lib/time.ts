@@ -147,9 +147,9 @@ export function formatLeft(ms: number) {
   return m >= 60 ? `${Math.floor(m / 60)}h ${two(m % 60)}m` : `${m}m`;
 }
 
-/** A limit in words: 30 minutes, 1 hour, 72 hours */
+/** A limit in words: 30 minutes, 1 hour, 72 hours, 30 days */
 export function inWords(ms: number) {
-  const [n, unit] = ms < HOUR ? [ms / MINUTE, 'minute'] : [ms / HOUR, 'hour'];
+  const [n, unit] = ms < HOUR ? [ms / MINUTE, 'minute'] : ms < 7 * DAY ? [ms / HOUR, 'hour'] : [ms / DAY, 'day'];
   return `${n} ${unit}${n === 1 ? '' : 's'}`;
 }
 

@@ -43,7 +43,7 @@ async function facts(data: Record<string, string>): Promise<{ b?: Facts; request
   const sql = db(), money = (code: ReturnType<typeof sql>) => sql`json_build_object('code', ${code}, 'symbol', m.symbol, 'minorDigits', m.minor_digits, 'displayStep', m.display_step, 'perSgd', m.per_sgd)`;
   const [b] = await sql<Facts[]>`
     select b.id, b.status, b.starts_at as "startsAt", b.moved_from as "movedFrom", g.name as game, coalesce(c.display_name, ca.username) as coach, ga.username as gamer,
-           ${money(sql`m.code`)} as currency, b.price, b.total, b.commission_rate::float8 as rate, b.release_at as "releaseAt", b.cancelled_by as "cancelledBy", b.gamer_refund as refund, b.coach_payout as "coachPayout"
+           ${money(sql`m.code`)} as currency, b.price, b.total, b.commission_rate::float8 as rate, b.release_at as "releaseAt", b.completed_at as "completedAt", exists (select from reviews r where r.booking_id = b.id) as reviewed, b.cancelled_by as "cancelledBy", b.gamer_refund as refund, b.coach_payout as "coachPayout"
     from bookings b join games g on g.id = b.game_id join currencies m on m.code = b.currency join coaches c on c.id = b.coach_id
     join accounts ca on ca.id = b.coach_id join accounts ga on ga.id = b.gamer_id where b.id = ${data.booking}`;
   const [request] = data.request ? await sql<Request[]>`select status, offered, expires_at as "replyBy" from reschedules where id = ${data.request}` : [];

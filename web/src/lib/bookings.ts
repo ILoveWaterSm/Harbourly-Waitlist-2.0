@@ -211,5 +211,5 @@ export async function takeMessage(provider: Payments['name'], m: Message) {
 async function giveBack(tx: Tx, b: { id: string; gamer: string }, payment: string, m: Message) {
   await tx`insert into transfers (booking_id, payment_id, kind, amount, currency) values (${b.id}, ${payment}, 'refund', ${m.amount}, ${m.currency})`;
   await putEmail(tx, `payment_returned:${payment}`, b.gamer, 'payment_returned', { booking: b.id, payment });
-  soon(async () => (await import('./refunds')).sendRefunds());
+  soon(async () => (await import('./transfers')).sendRefunds());
 }

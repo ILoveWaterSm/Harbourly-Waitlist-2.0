@@ -69,7 +69,7 @@ export async function cancelBooking(who: string, id: string, expected: Outcome):
     }
     return 'done';
   }) as Cancelled;
-  if (done === 'done') soon(async () => (await import('./refunds')).sendRefunds());
+  if (done === 'done') soon(async () => (await import('./transfers')).sendRefunds());
   return done;
 }
 

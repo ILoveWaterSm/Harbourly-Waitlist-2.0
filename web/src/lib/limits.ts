@@ -22,6 +22,7 @@ const RULES = {
   hold: [20, HOUR],                 // times held by one person, so nobody can block a calendar
   pay: [40, HOUR],
   manage: [30, HOUR],               // cancelling and asking for new times
+  review: [30, HOUR],
   join: [120, HOUR],                // tickets into a call, which a bad connection uses up quickly
   chat: [40, MINUTE],
   ending: [60, HOUR],

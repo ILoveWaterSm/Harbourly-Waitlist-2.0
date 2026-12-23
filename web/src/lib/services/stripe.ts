@@ -1,6 +1,6 @@
 import Stripe from 'stripe';
 import { MINUTE } from '../time';
-import { BadMessage, type Message, type Payments, type Refund } from './payments';
+import { BadMessage, type Message, type Payments, type Sent } from './payments';
 
 /** Stripe's shortest life for a payment page is 30 minutes from when it opens, so it can outlast the hold. Letting go of the hold closes it. */
 const SHORTEST = 31 * MINUTE;
@@ -10,11 +10,11 @@ const tell = (id: string, about: Message['about'], s: Stripe.Checkout.Session): 
   amount: s.amount_total ?? 0, currency: (s.currency ?? '').toUpperCase(),
 });
 
-const refundState = (r: Stripe.Refund): Refund => ({
+const refundState = (r: Stripe.Refund): Sent => ({
   ref: r.id, state: r.status === 'succeeded' ? 'sent' : r.status === 'failed' || r.status === 'canceled' ? 'failed' : 'waiting', why: r.failure_reason ?? undefined,
 });
 
-/** Stripe Checkout, hosted page. Money lands with Harbourly; the coach is paid by a later transfer (Stage 7). `options` is for tests. */
+/** Stripe Checkout, hosted page. Money lands with Harbourly; the coach is paid by a later transfer. `options` is for tests. */
 export function stripePayments(key: string, webhookSecret: string, options: Stripe.StripeConfig = {}): Payments {
   const stripe = new Stripe(key, { timeout: 10_000, maxNetworkRetries: 1, ...options });
   return {
@@ -50,6 +50,17 @@ export function stripePayments(key: string, webhookSecret: string, options: Stri
       // Stripe forgets idempotency keys after a while, so look for one we made earlier before making another.
       const made = (await stripe.refunds.list({ payment_intent: charge, limit: 100 })).data.find((r) => r.metadata?.transfer === id);
       return refundState(made ?? await stripe.refunds.create({ payment_intent: charge, amount, metadata: { transfer: id, payment } }, { idempotencyKey: `refund-${id}` }));
+    },
+    async payout({ id, payment, charge, account, amount, currency }) {
+      const made = (await stripe.transfers.list({ transfer_group: payment, limit: 100 })).data.find((t) => t.metadata?.transfer === id);
+      if (made) return { ref: made.id, state: made.reversed ? 'failed' : 'sent', why: made.reversed ? 'Taken back at Stripe' : undefined };
+      // Tied to the gamer's own charge, so it goes through before that money has reached our balance.
+      const { latest_charge: from } = await stripe.paymentIntents.retrieve(charge);
+      if (!from) throw new Error('Stripe has no charge for this payment');
+      const t = await stripe.transfers.create({
+        amount, currency: currency.toLowerCase(), destination: account, source_transaction: typeof from === 'string' ? from : from.id, transfer_group: payment, metadata: { transfer: id, payment },
+      }, { idempotencyKey: `payout-${id}` });
+      return { ref: t.id, state: 'sent' };
     },
     async read(body, headers) {
       let event: Stripe.Event;

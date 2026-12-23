@@ -73,7 +73,11 @@ export default {
     await state(p, 'down'); await p.reload(); await p.getByText('We couldn’t load Vexa’s times').waitFor(); await state(p, 'ok'); await p.getByRole('button', { name: 'Try again' }).click(); await p.getByRole('radio').first().waitFor();
   },
   'phone, with the keyboard': async ({ open, ok, shot }) => {
-    const p = await open('snapking', { phone: true }); await go(p, 'kairo.gg/book'); await later(p, 1); await p.getByRole('radio', { name: /, 19:00$/ }).first().focus(); await p.keyboard.press('Space'); await p.keyboard.press('ArrowRight');
-    ok(/20:00–21:00/.test(await when(p)), 'arrows move between times'); await shot(p, 'book-phone-size');
+    const p = await open('snapking', { phone: true }); await go(p, 'kairo.gg/book'); await later(p, 1); const from = p.getByRole('radio', { name: /, 19:00$/ }).first(); await from.waitFor();
+    // Usually 20:00, but another step may be holding that hour.
+    const all = p.getByRole('radio'), at = await all.evaluateAll((r) => r.findIndex((x) => /, 19:00$/.test(x.getAttribute('aria-label') ?? x.labels?.[0]?.innerText ?? ''))); ok(at >= 0, 'found 19:00');
+    const [hour] = await all.nth(at + 1).evaluate((x) => /\d\d:00$/.exec(x.getAttribute('aria-label') ?? x.labels[0].innerText));
+    await from.focus(); await p.keyboard.press('Space'); await p.keyboard.press('ArrowRight'); for (let i = 0; i < 50 && !(await when(p)).includes(`${hour}–`); i++) await p.waitForTimeout(50);
+    ok((await when(p)).includes(`${hour}–`), `arrows move between times: ${hour}, not ${await when(p)}`); await shot(p, 'book-phone-size');
   },
 };

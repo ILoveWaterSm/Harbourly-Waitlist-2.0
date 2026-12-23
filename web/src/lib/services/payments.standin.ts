@@ -1,6 +1,6 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { db } from '../db';
-import { BadMessage, type Message, type Payments, type Refund } from './payments';
+import { BadMessage, type Message, type Payments, type Sent } from './payments';
 import { standInsAllowed } from './standin';
 
 const sign = (body: string) => createHmac('sha256', 'harbourly-test').update(body).digest('hex');
@@ -25,9 +25,15 @@ export function standInPayments(): Payments {
     },
     async refund({ id, charge, amount, currency }) {
       await sql`insert into standin.refunds (id, charge, amount, currency) values (${id}, ${charge}, ${amount}, ${currency}) on conflict (id) do nothing`;
-      const [r] = await sql<{ state: Refund['state'] | 'down' }[]>`select state from standin.refunds where id = ${id}`;
+      const [r] = await sql<{ state: Sent['state'] | 'down' }[]>`select state from standin.refunds where id = ${id}`;
       if (r!.state === 'down') throw new Error('Pretend the provider is down');
       return { ref: 're_' + id, state: r!.state };
+    },
+    async payout({ id, account, amount, currency }) {
+      await sql`insert into standin.payouts (id, account, amount, currency) values (${id}, ${account}, ${amount}, ${currency}) on conflict (id) do nothing`;
+      const [p] = await sql<{ state: Sent['state'] | 'down' }[]>`select state from standin.payouts where id = ${id}`;
+      if (p!.state === 'down') throw new Error('Pretend the provider is down');
+      return { ref: 'tr_' + id, state: p!.state };
     },
     async read(body, headers) {
       if (headers.get('x-test-signature') !== sign(body)) throw new BadMessage('Wrong signature');

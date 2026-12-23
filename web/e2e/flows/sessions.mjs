@@ -81,7 +81,7 @@ export default {
   'later states read plainly, for both': async (t) => {
     const { open, gamer, booking, near } = t, me = await gamer(), g = await open(me), c = await open('vexa');
     for (const [status, more, mine, theirs] of [
-      ['in_session', {}, /^Your session is on until/, /^Your session is on until/], ['pending_confirmation', { release_at: near(40) }, 'Did the session go ahead?', `Waiting for ${me} to confirm`], ['completed', { coach_payout: 3960, gamer_refund: 0 }, 'This session is complete', 'This session is complete'],
+      ['in_session', {}, /^Your session is on until/, /^Your session is on until/], ['pending_confirmation', { release_at: near(40) }, 'Did the session go ahead?', `Waiting for ${me} to confirm`], ['completed', { coach_payout: 3960, gamer_refund: 0, completed_at: near(-1) }, 'How was your session with Vexa?', 'Your payout of S$39.60 is on its way'],
       ['disputed', {}, 'A problem was reported', 'A problem was reported'], ['refunded', { gamer_refund: 4770, coach_payout: 0 }, 'The problem is settled', 'The problem is settled'], ['split', { gamer_refund: 2250, coach_payout: 1980 }, 'The problem is settled', 'The problem is settled'],
     ]) { const id = await booking(me, 'vexa', near(status === 'in_session' ? 0 : -30), status, more); await g.goto(go(id)); await heading(g, mine, 2); await c.goto(go(id, 'coach')); await heading(c, theirs, 2); }
   },

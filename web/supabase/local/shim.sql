@@ -39,3 +39,6 @@ create table standin.calls (
   mic boolean not null default false, camera boolean not null default false, screen boolean not null default false, nudges int not null default 0,
   how text   -- why they're no longer in it
 );
+
+-- The coaches' side of the payment stand-in: what was sent to whom.
+create table standin.payouts (id uuid primary key, account text not null, amount int not null, currency text not null, state text not null default 'sent');

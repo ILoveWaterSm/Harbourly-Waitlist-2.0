@@ -1,10 +1,11 @@
 import 'server-only';
+import { autoRelease } from './after';
 import { runOutAll } from './bookings';
 import { db } from './db';
 import { closeCalls, endSessions, startSessions } from './live';
 import { sendEmails } from './mailer';
 import { expireMoves } from './manage';
-import { sendRefunds } from './refunds';
+import { sendPayouts, sendRefunds } from './transfers';
 import { TERMS_VERSION } from './terms';
 import { LIMITS } from './time';
 
@@ -41,7 +42,7 @@ export async function runJobs() {
   const run = (jobs: Record<string, () => Promise<unknown>>) => Promise.all(Object.entries(jobs).map(async ([name, job]) => {
     try { await job(); } catch (e) { console.error(`Timed job: ${name} failed`, e); failed.push(name); }
   }));
-  await run({ endSessions: () => endSessions(), startSessions, writeReminders, expireMoves, tellTerms });
-  await run({ runOutAll, sendRefunds, closeCalls, sendEmails: () => sendEmails() });
+  await run({ endSessions: () => endSessions(), startSessions, autoRelease, writeReminders, expireMoves, tellTerms });
+  await run({ runOutAll, sendRefunds, sendPayouts, closeCalls, sendEmails: () => sendEmails() });
   return failed;
 }

@@ -10,7 +10,7 @@ import { runJobs, writeReminders } from './jobs';
 import { endSessions } from './live';
 import { sendEmails } from './mailer';
 import { answerMove, askToMove, cancelBooking, expireMoves, keepTime, withdrawMove } from './manage';
-import { sendRefunds } from './refunds';
+import { sendRefunds } from './transfers';
 import { email, resendEmail } from './services/email';
 import { standInEmail } from './services/email.standin';
 import { stripePayments } from './services/stripe';
@@ -287,7 +287,7 @@ describe('the real services, against a pretend provider', () => {
     if (path.startsWith('GET /refunds?')) return path.includes('pr-down') ? [500, { error_code: 'SERVER_ERROR' }] : [200, { data: path.includes('pr-made') ? [{ id: 'rfd-made', status: 'SUCCEEDED', reference_id: T }] : [] }];
     return [200, { id: 'rfd-x', status: path.includes('bad') ? 'FAILED' : 'SUCCEEDED', failure_code: path.includes('bad') ? 'INSUFFICIENT_BALANCE' : null }];
   }, async (port, asked) => {
-    const p = xenditPayments('xnd_test', 'token', `http://127.0.0.1:${port}`), ask = { id: T, payment: P, charge: 'pr-1', amount: 92500, currency: 'PHP', ref: null };
+    const p = xenditPayments('xnd_test', 'token', 'acc-us', `http://127.0.0.1:${port}`), ask = { id: T, payment: P, charge: 'pr-1', amount: 92500, currency: 'PHP', ref: null };
     expect(await p.refund(ask)).toMatchObject({ ref: 'rfd-new', state: 'waiting' }); expect(JSON.parse(asked.at(-1)!.body)).toEqual({ payment_request_id: 'pr-1', reference_id: T, amount: 925, currency: 'PHP', reason: 'CANCELLATION' }); expect(asked.at(-1)!.headers['idempotency-key']).toBe(`refund-${T}`);
     expect(await p.refund({ ...ask, charge: 'pr-made' })).toMatchObject({ ref: 'rfd-made', state: 'sent' }); await expect(p.refund({ ...ask, charge: 'pr-down' })).rejects.toThrow(/500/); expect(asked.filter((a) => a.path === 'POST /refunds')).toHaveLength(1);
     expect(await p.refund({ ...ask, ref: 'rfd-good' })).toMatchObject({ state: 'sent' }); expect(await p.refund({ ...ask, ref: 'rfd-bad' })).toMatchObject({ state: 'failed', why: 'INSUFFICIENT_BALANCE' });

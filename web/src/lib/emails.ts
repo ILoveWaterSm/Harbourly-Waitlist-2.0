@@ -1,11 +1,11 @@
 import { formatExact, payout, type Currency } from './money';
-import { formatClock, formatSession, formatTime, inWords, joinOpensAt, LIMITS, zoneName } from './time';
+import { formatClock, formatDay, formatSession, formatTime, inWords, joinOpensAt, LIMITS, zoneName } from './time';
 import { SUPPORT_EMAIL } from './terms';
 
 /** What every email says. No database here, so the words can be tested alone. Written for the person it goes to: their role, their time zone. */
 export type Facts = {
   id: string; status: string; startsAt: Date; movedFrom: Date | null; game: string; coach: string; gamer: string; currency: Currency; price: number; total: number; rate: number;
-  releaseAt: Date | null; cancelledBy: string | null; refund: number | null; coachPayout: number | null;
+  releaseAt: Date | null; completedAt: Date | null; reviewed: boolean; cancelledBy: string | null; refund: number | null; coachPayout: number | null;
 };
 export type Request = { status: string; offered: Date[]; replyBy: Date };
 export type Letter = { subject: string; lines: string[]; facts?: [string, string][]; button?: string; path?: string };
@@ -27,7 +27,7 @@ export function compose({ kind, data, zone, now, b, request, returned }: Input):
   }
   if (!b) return null;
   const coach = data.as === 'coach', name = coach ? b.gamer : b.coach, when = formatSession(b.startsAt, zone), start = formatTime(b.startsAt, zone);
-  const money = (n: number) => formatExact(n, b.currency), own = payout(b.price, b.rate).payout;
+  const money = (n: number) => formatExact(n, b.currency), pay = payout(b.price, b.rate), own = pay.payout;
   const facts: [string, string][] = [['Game', b.game], ['Time', when]], left = b.startsAt.getTime() - now.getTime();
   const ahead = b.status === 'confirmed' && left > 0;
   switch (kind) {
@@ -40,6 +40,18 @@ export function compose({ kind, data, zone, now, b, request, returned }: Input):
     case 'reminder_hour': return ahead ? { subject: `Your session with ${name} starts at ${formatClock(b.startsAt, zone)}`, facts, lines: [`Join from ${formatClock(joinOpensAt(b.startsAt), zone)} ${zoneName(zone)}, from the session page. To share your screen, join from a computer.`], button: 'Go to your session', path } : null;
     case 'session_ended': return b.status === 'pending_confirmation' && b.releaseAt ? { subject: `Did your session with ${name} go ahead?`, facts, lines: [`Confirm it and ${name} is paid. If something went wrong, report a problem instead and the payment stays held.`, `If you do nothing, ${name} is paid automatically on ${formatTime(b.releaseAt, zone)}.`], button: 'Confirm or report a problem', path } : null;
     case 'confirm_soon': return b.status === 'pending_confirmation' && b.releaseAt && b.releaseAt > now ? { subject: `Less than a day to confirm your session with ${name}`, facts, lines: [`${name} is paid automatically on ${formatTime(b.releaseAt, zone)}. If something went wrong, report it before then.`], button: 'Confirm or report a problem', path } : null;
+    case 'session_confirmed': {
+      if (!b.completedAt) return null;
+      const itself = !!b.releaseAt && b.completedAt >= b.releaseAt;
+      if (coach) return { subject: itself ? `Your session with ${name} was confirmed automatically` : `${name} confirmed your session`, facts, lines: [itself ? `${inWords(LIMITS.autoRelease)} have passed since the session and nobody reported a problem, so it counts as gone ahead.` : `${name} says the session went ahead.`, `Your payout of ${money(own)} is on its way. We’ll email you when it’s sent.`], button: 'View session', path };
+      const until = new Date(b.completedAt.getTime() + LIMITS.review);
+      return { subject: itself ? `Your session with ${name} was confirmed automatically` : `You confirmed your session with ${name}`, facts, lines: [itself ? `${inWords(LIMITS.autoRelease)} have passed since the session and nobody reported a problem, so ${name} is paid.` : `Thanks for letting us know. ${name} is paid.`, `You can leave a review until ${formatDay(until, zone)}.`], button: b.reviewed ? 'View session' : 'Leave a review', path };
+    }
+    case 'payment_released': {
+      const all = b.status === 'completed';
+      return b.coachPayout ? { subject: `You’ve been paid ${money(b.coachPayout)}`, facts: [...facts, ...(all ? [['Your price', money(b.price)], ['Commission', `−${money(pay.commission)}`]] as [string, string][] : []), ['Your payout', money(b.coachPayout)]], lines: [`${all ? `This is for your session with ${name}.` : `This is for your session with ${name}: half your price, less Harbourly’s commission.`} It’s on its way to your payout account, and your bank may take a few days to show it.`], button: 'View session', path } : null;
+    }
+    case 'review_due': return b.status === 'completed' && b.completedAt && !b.reviewed && now.getTime() < b.completedAt.getTime() + LIMITS.review ? { subject: `How was your session with ${name}?`, facts, lines: [`Your review helps other gamers choose. It’s shown on ${name}’s profile with your username.`, `You can review until ${formatDay(new Date(b.completedAt.getTime() + LIMITS.review), zone)}.`], button: 'Leave a review', path } : null;
     case 'move_requested': return b.status === 'confirmed' && request?.status === 'open' && request.replyBy > now ? { subject: `${name} asked to move your session`, facts: [['Now', when], ...request.offered.map((t, i): [string, string] => [request.offered.length > 1 ? `Option ${i + 1}` : 'New time', formatSession(t, zone)])], lines: [`Pick one of the new times or decline. If you don’t reply by ${formatTime(request.replyBy, zone)}, the session stays when it is.`], button: 'Choose or decline', path } : null;
     case 'move_accepted': return ahead && b.movedFrom ? { subject: `Your session with ${name} has moved`, facts: [...facts, ['Moved from', formatSession(b.movedFrom, zone)]], lines: ['Everything else stays the same. A session can be moved once, so this is now its final time.'], button: 'View session', path } : null;
     case 'move_declined': return ahead ? { subject: `${name} declined your new times`, facts, lines: ['None of the times you offered worked, so the session stays when it is.'], button: 'View session', path } : null;

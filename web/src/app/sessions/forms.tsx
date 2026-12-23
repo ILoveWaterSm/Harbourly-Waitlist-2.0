@@ -3,7 +3,9 @@ import { useActionState, useState } from 'react';
 import type { FormState } from '@/app/(account)/actions';
 import { useForm } from '@/app/(account)/useForm';
 import { Button, ButtonLink } from '@/components/Button';
-import { Choice } from '@/components/Field';
+import { CountedField } from '@/components/CountedField';
+import { Choice, FieldGroup } from '@/components/Field';
+import { Icon } from '@/components/Icon';
 import { Notice } from '@/components/Notice';
 import type { Week } from '@/lib/time';
 import { Weeks } from '../coaches/[username]/book/Weeks';
@@ -13,6 +15,26 @@ import s from './sessions.module.css';
 export function Act({ action, label, busyLabel, look }: { action: (state: FormState, form: FormData) => Promise<FormState>; label: string; busyLabel: string; look?: 'primary' | 'secondary' | 'warning' }) {
   const [state, go, busy] = useActionState(action, {});
   return <form action={go} className={s.act}>{state.error && <Notice warn>{state.error}</Notice>}<Button type="submit" look={look} busy={busy}>{busy ? busyLabel : label}</Button></form>;
+}
+
+const STARS = ['1 star', '2 stars', '3 stars', '4 stars', '5 stars'];
+/** Stars and a few words. The stars are ordinary radio buttons, so they work from the keyboard. */
+export function ReviewForm({ action, longest, until }: { action: (state: FormState, form: FormData) => Promise<FormState>; longest: number; until: string }) {
+  const { state, busy, problems, form } = useForm<FormState>(action), [picked, pick] = useState(0);
+  return (
+    <form {...form} className={s.answer}>
+      {state.error && <Notice warn>{state.error}</Notice>}
+      <FieldGroup label="Your rating" name="stars" error={problems.stars}>
+        <div className={s.stars}>
+          {STARS.map((name, i) => <label key={name} className={i < picked ? s.lit : undefined}><input type="radio" name="stars" value={i + 1} aria-label={name} aria-invalid={!!problems.stars || undefined} onChange={() => pick(i + 1)} /><Icon name="star" size={30} fill={i < picked} /></label>)}
+          <span aria-hidden="true">{picked > 0 && `${picked} out of 5`}</span>
+        </div>
+      </FieldGroup>
+      <CountedField label="Your review" optional name="body" max={longest} rows={4} error={problems.body} hint="What did you work on, and did it help?" />
+      <p>Reviews can’t be edited once posted. You can review until {until}.</p>
+      <div className={s.buttons}><Button type="submit" busy={busy}>{busy ? 'Posting…' : 'Post review'}</Button></div>
+    </form>
+  );
 }
 
 /** The times someone offered: choose one, or decline them all. */

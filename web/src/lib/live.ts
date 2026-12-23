@@ -132,7 +132,7 @@ export const startSessions = () => db()`
   update bookings b set status = 'in_session' where status = 'confirmed' and starts_at <= now() and starts_at > now() - interval '1 hour'
     and exists (select from attendance a where a.booking_id = b.id and (a.left_at is null or a.left_at > b.starts_at))`;
 
-/** A session whose hour is over waits for the gamer to confirm, whether anyone joined or not. Paying out by itself after 72 hours is Stage 7. */
+/** A session whose hour is over waits for the gamer to confirm, whether anyone joined or not. `autoRelease` pays the coach after 72 hours. */
 export async function endSessions(only?: { id: string; now: Date }) {
   const sql = db(), now = only ? sql`${only.now}::timestamptz` : sql`now()`;
   await sql`
