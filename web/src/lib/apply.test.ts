@@ -1,5 +1,5 @@
-import sharp from 'sharp';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import sharp, { type Sharp } from 'sharp';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { goodbye, newcomer } from '../test/coach';
 import { hasChanged, asSent, problemsIn, readLink, REJECTIONS, type Rejection } from './application';
 import { addGame, canCoachFrom, getApplication, removeGame, removeProof, saveDraft, startApplication, submitApplication } from './apply';
@@ -89,6 +89,18 @@ describe('the team’s answer', () => {
     const { who, username, game } = await sent(); await expect(team('reject_coach', username, 'ugly')).rejects.toThrow(/Unknown reason/); await expect(team('reject_coach', username, 'other')).rejects.toThrow(/needs a note/); await expect(team('reject_coach', 'nobody', 'link')).rejects.toThrow(/no coach application/);
     await team('reject_coach', username, 'rank_not_shown', ' Valorant shows Diamond. '); expect(await getApplication(who)).toMatchObject({ status: 'rejected', reason: 'rank_not_shown', note: 'Valorant shows Diamond.', flagged: 'games', wait: null, games: [{ rank: 'Immortal 2', proofs: [{ name: 'rank.png' }] }] });
     expect(await submitApplication(who)).toBe('unfinished'); await saveDraft(who, { ranks: {}, link: '', story: 'Other words.' }); expect(await submitApplication(who)).toBe('unfinished'); await saveDraft(who, typed({ [game]: 'Diamond 3' })); expect(await submitApplication(who)).toBe('done'); expect((await getApplication(who))!.reason).toBe('rank_not_shown');
+  });
+  it('sees through a link that only gained its https://', async () => {
+    const { who, username, game } = await filled(); await saveDraft(who, { ranks: { [game]: 'Immortal 2' }, link: 'metafy.gg/kairo', story: 'I like teaching.' }); await submitApplication(who); expect((await getApplication(who))!.link).toBe('https://metafy.gg/kairo'); await team('reject_coach', username, 'link'); expect(await submitApplication(who)).toBe('unfinished');
+  });
+  it('keeps a proof whose upload is finished twice, once after sending', async () => {
+    const { who, username } = await sent(), [u] = await sql()`select id, path from uploads where owner_id = ${who}`; await sql()`update uploads set ready_at = null where id = ${u!.id}`; await standInFiles().write(`raw/${u!.id}`, await picture(), 'image/png');
+    // The row reads as not ready to the second one, and is ready by the time it has the lock.
+    const real = sharp.prototype.toBuffer, slow = vi.spyOn(sharp.prototype, 'toBuffer').mockImplementation(async function (this: Sharp) { await sql()`update uploads set ready_at = now() where id = ${u!.id}`; return real.call(this) as never; }); try { expect(await finishUpload(who, u!.id)).toBeNull(); } finally { slow.mockRestore(); }
+    expect(await standInFiles().size(u!.path)).not.toBeNull(); expect(await sql()`select 1 from team.rank_proof where coach = ${username}`).toHaveLength(1);
+  });
+  it('ties only proof to a game', async () => {
+    const mine = await filled(), other = await newcomer(); for (const game of [mine.game, 'nonsense']) { const r = await startUpload(other.id, { kind: 'evidence', name: 'a.png', type: 'image/png', bytes: 9, game }) as { id: string }; expect((await sql()`select coach_game_id from uploads where id = ${r.id}`)[0]!.coach_game_id).toBeNull(); }
   });
   it('makes them wait 14 days from the third time on', async () => {
     const { who, username, game } = await sent(); let n = 0; const again = async () => { await saveDraft(who, typed({ [game]: `Rank ${++n}` })); return submitApplication(who); };

@@ -7,7 +7,7 @@ import { Shell } from '@/components/Shell';
 import { hasChanged, problemsIn, REJECTIONS, TO_CHANGE } from '@/lib/application';
 import { getApplication, type Application } from '@/lib/apply';
 import { getReference } from '@/lib/coaches';
-import { formatDay } from '@/lib/time';
+import { formatTime } from '@/lib/time';
 import { requireViewer } from '@/lib/viewer';
 import { Act } from '../../../sessions/forms';
 import s from '../../coach.module.css';
@@ -39,7 +39,7 @@ export default async function Details({ searchParams }: PageProps<'/coach/apply/
       <h1>{a.status === 'rejected' ? 'Change your application' : 'Your coach application'}</h1>
       <p className={s.lead}>{a.status === 'rejected' ? 'Everything you entered is still here.' : 'Your answers save as you go, so you can leave and come back.'}</p>
       {a.status === 'rejected' && <div className={s.gap}><Returned a={a} zone={viewer.zone} /></div>}
-      <ApplicationForm key={a.submittedAt?.getTime() ?? 0} first={{ games: a.games, link: a.link, story: a.story }} all={games} flagged={a.flagged} sent={a.sent} wait={a.wait && formatDay(a.wait, viewer.zone)} />
+      <ApplicationForm key={a.submittedAt?.getTime() ?? 0} first={{ games: a.games, link: a.link, story: a.story }} all={games} flagged={a.flagged} sent={a.sent} wait={a.wait && formatTime(a.wait, viewer.zone)} />
     </Shell>
   );
 }
@@ -49,7 +49,7 @@ function Returned({ a, zone }: { a: Application; zone: string }) {
   return (
     <Notice warn title={a.reason ? REJECTIONS[a.reason] : 'The team sent this back.'}>
       {a.note && <p>From the team: “{a.note}”</p>}
-      <p>{a.wait ? <>This was your third try or later, so there’s a wait. You can send it again from <b>{formatDay(a.wait, zone)}</b>. You can change it before then.</> : `${TO_CHANGE[a.flagged ?? 'any']}, then send it again.`}</p>
+      <p>{a.wait ? <>This was your third try or later, so there’s a wait. You can send it again from <b>{formatTime(a.wait, zone)}</b>. You can change it before then.</> : `${TO_CHANGE[a.flagged ?? 'any']}, then send it again.`}</p>
     </Notice>
   );
 }

@@ -20,6 +20,7 @@ select team.not_eligible ('USERNAME');                                          
 - The reasons are `rank_not_shown`, `proof_unclear`, `rank_too_low`, `link`, `story` and `other`. The note is optional, except with `other`, and **they read it**.
 - They have to change the part you pointed at before they can send it again. From the third rejection on, they also wait 14 days.
 - Once approved they finish setting up and go live automatically. You don't need to do anything.
+- If a coach in the Philippines writes that we couldn't tell whether their payout account was made, look for their email in Xendit's list of sub-accounts. If it's there: `select team.set_payout_account('USERNAME', 'ACCOUNT-ID');`. If not: `select team.set_payout_account('USERNAME');` lets them start again.
 - Nobody is told of a new application yet, so look every day.
 
 ## Reports

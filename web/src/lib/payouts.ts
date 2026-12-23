@@ -2,11 +2,11 @@ import 'server-only';
 import type { CoachStatus } from './apply';
 import { db, readAs } from './db';
 import { mailSoon } from './outbox';
-import { payoutAccountsFor, type PayoutAccounts, type Standing } from './services/payout-accounts';
+import { payoutAccountsFor, Refused, type PayoutAccounts, type Standing } from './services/payout-accounts';
 import { standInPayoutAccounts } from './services/payout-accounts.standin';
 import type { Provider } from './services/payments';
 import { siteUrl } from './services/standin';
-import { HOUR, LIMITS, MINUTE } from './time';
+import { DAY, HOUR, LIMITS, MINUTE } from './time';
 
 export type PayoutStatus = 'not_started' | 'in_progress' | 'verified' | 'failed';
 export type Payout = { coach: CoachStatus; country: string; provider: Provider; status: PayoutStatus; submitted: boolean; account: string | null; email: string };
@@ -29,8 +29,8 @@ export async function goLive(who: string) {
 
 /** How long making an account may take before another try is let in. */
 const MAKING = 2 * MINUTE;
-/** The page to set up payouts at, made on the first go. `emailed`: the provider has sent the link itself. Null if it's being made this moment, or can't be. */
-export async function openPayout(who: string): Promise<{ url: string } | { emailed: true } | null> {
+/** The page to set up payouts at, made on the first go. `emailed`: the provider has sent the link itself. `lost`: we never heard whether there is an account, so a person has to look. Null if it's being made this moment, or can't be. */
+export async function openPayout(who: string): Promise<{ url: string } | { emailed: true } | { lost: true } | null> {
   const p = await getPayout(who), sql = db();
   if (!p?.provider || !canSetUpPayouts(p)) return null;
   const service = payoutAccountsFor(p.provider);
@@ -39,15 +39,24 @@ export async function openPayout(who: string): Promise<{ url: string } | { email
     // Claimed first and let go of before the provider is asked, so two clicks make one account and nothing is locked meanwhile.
     const [mine] = await sql<{ country: string; name: string }[]>`
       update coaches c set payout_started_at = now() from accounts a where c.id = ${who} and a.id = c.id and c.payout_account is null and c.status in ('approved', 'live')
-        and (c.payout_started_at is null or c.payout_started_at < now() - ${MAKING} * interval '1 millisecond') returning a.country, a.first_name || ' ' || a.last_name as name`;
-    if (!mine) { account = (await getPayout(who))?.account ?? null; if (!account) return null; } else {
-      try { account = await service.create({ coach: who, email: p.email, ...mine }); } catch (e) { await sql`update coaches set payout_started_at = null where id = ${who} and payout_account is null`; throw e; }
+        and (c.payout_started_at is null or ${service.canAskTwice} and c.payout_started_at < now() - ${MAKING} * interval '1 millisecond') returning a.country, a.first_name || ' ' || a.last_name as name`;
+    if (!mine) { account = (await getPayout(who))?.account ?? null; if (!account) return await lost(who, service) ? { lost: true } : null; } else {
+      try { account = await service.create({ coach: who, email: p.email, ...mine }); } catch (e) {
+        console.error('Payout account not made', e);
+        if (!service.canAskTwice && !(e instanceof Refused)) return { lost: true };
+        await sql`update coaches set payout_started_at = null where id = ${who} and payout_account is null`; throw e;
+      }
       await sql`update coaches set payout_account = ${account}, payout_provider = ${p.provider}, payout_status = 'in_progress' where id = ${who} and payout_account is null`;
     }
   }
   const url = await service.link(account, `${siteUrl()}/coach/payout`);
   return url ? { url } : { emailed: true };
 }
+/** Whether making their account was begun a while ago and never heard of again. */
+async function lost(who: string, service: PayoutAccounts) {
+  return !service.canAskTwice && (await db()`select from coaches where id = ${who} and payout_account is null and payout_started_at < now() - ${MAKING} * interval '1 millisecond'`).length > 0;
+}
+export const emailsLink = (p: Payout) => payoutAccountsFor(p.provider).emailsLink;
 export async function openPayoutDashboard(who: string) {
   const p = await getPayout(who);
   return p?.account && p.status === 'verified' ? payoutAccountsFor(p.provider).dashboard(p.account) : null;
@@ -74,11 +83,10 @@ export async function payoutChanged(service: PayoutAccounts, account: string) {
 /** The service behind a message's address, never the stand-in at a real provider's. */
 export const payoutAccountsNamed = (name: PayoutAccounts['name']) => (name === 'test' ? standInPayoutAccounts() : payoutAccountsFor(name));
 
-/** For the timed job: asks again about accounts that aren't through yet, in case a message was missed. */
+/** For the timed job: asks again about accounts that aren't through yet, in case a message was missed. Every hour, and once a day after two months. */
 export async function lookAgain() {
   const due = await db()<{ id: string; account: string; provider: Provider }[]>`
-    update coaches set payout_checked_at = now() where id in (select id from coaches where payout_status in ('in_progress', 'failed') and coalesce(payout_checked_at, payout_started_at, now() - interval '1 day') < now() - ${HOUR} * interval '1 millisecond'
-      and payout_started_at > now() - interval '60 days' order by payout_checked_at nulls first limit 20 for update skip locked) returning id, payout_account as account, payout_provider as provider`;
+    update coaches set payout_checked_at = now() where id in (select id from coaches where payout_status in ('in_progress', 'failed') and coalesce(payout_checked_at, payout_started_at, now() - interval '2 days') < now() - case when payout_started_at > now() - interval '60 days' then ${HOUR}::float8 else ${DAY}::float8 end * interval '1 millisecond' order by payout_checked_at nulls first limit 20 for update skip locked) returning id, payout_account as account, payout_provider as provider`;
   const failed = (await Promise.allSettled(due.map((c) => look(c.id, c.account, payoutAccountsFor(c.provider))))).filter((r) => r.status === 'rejected');
   if (failed.length) throw new Error(`${failed.length} payout accounts not looked at: ${String(failed[0]!.reason)}`);
 }

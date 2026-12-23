@@ -35,7 +35,7 @@ export async function startUpload(who: string, { kind, name, type, bytes, game }
   if (kind === 'rank_proof' && !await db().begin((tx) => proving(tx, who, game))) return { problem: CLOSED };
   if ((kind === 'banner' || kind === 'showcase') && !(await db()`select from coaches where id = ${who} and status in ('approved', 'live')`).length) return { problem: NOT_NOW };
   const id = crypto.randomUUID(), url = await files().door(raw(id));
-  await db()`insert into uploads (id, owner_id, kind, path, mime, bytes, file_name, check_status, coach_game_id) values (${id}, ${who}, ${kind}, ${raw(id)}, ${type}, ${bytes}, ${name}, 'private', ${game ?? null})`;
+  await db()`insert into uploads (id, owner_id, kind, path, mime, bytes, file_name, check_status, coach_game_id) values (${id}, ${who}, ${kind}, ${raw(id)}, ${type}, ${bytes}, ${name}, 'private', ${kind === 'rank_proof' ? game! : null})`;
   return { id, url };
 }
 
@@ -59,8 +59,11 @@ export async function finishUpload(who: string, id: string): Promise<string | nu
   const problem = await db().begin(async (tx) => {
     const [row] = await tx<{ game: string | null }[]>`select coach_game_id as game from uploads where id = ${id}`;
     if (u.kind === 'rank_proof') {
-      if (!await proving(tx, who, row?.game)) return CLOSED;
-      const [has] = await tx<{ n: number }[]>`select count(*)::int as n from uploads where coach_game_id = ${row!.game} and ready_at is not null and id <> ${id}`;
+      const open = await proving(tx, who, row?.game);
+      // Asked twice at once: the other one has kept it, and the application may even have been sent since. Its file has to stay.
+      if ((await tx`select from uploads where id = ${id} and ready_at is not null`).length) return null;
+      if (!open) return CLOSED;
+      const [has] = await tx<{ n: number }[]>`select count(*)::int as n from uploads where coach_game_id = ${row!.game} and kind = 'rank_proof' and ready_at is not null and id <> ${id}`;
       if (has!.n >= MOST_FILES) return FULL;
     }
     await tx`update uploads set path = ${path}, mime = ${clean.mime}, bytes = ${clean.body.length}, ready_at = now() where id = ${id} and ready_at is null and check_status <> 'refused'`;

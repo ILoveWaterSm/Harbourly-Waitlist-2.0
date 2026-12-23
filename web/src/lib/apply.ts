@@ -66,7 +66,8 @@ export async function submitApplication(who: string): Promise<'done' | 'gone' | 
   const r = await change(who, async (tx) => {
     const a = (await read(tx, who))!;
     if (a.wait || Object.keys(problemsIn(a)).length || !hasChanged(a, a.sent, a.flagged)) return 'unfinished' as const;
-    const [sent] = await tx`update coaches set status = 'submitted', submitted_at = now(), submitted_as = ${tx.json(asSent(a))}, marketplace_url = ${a.link ? readLink(a.link) : null} where id = ${who} returning rejection_count as before`;
+    const link = a.link ? readLink(a.link)! : '';     // the same in both, or it would look changed when it comes back
+    const [sent] = await tx`update coaches set status = 'submitted', submitted_at = now(), submitted_as = ${tx.json(asSent({ ...a, link }))}, marketplace_url = ${link || null} where id = ${who} returning rejection_count as before`;
     await tx`update coach_games set status = 'under_review' where coach_id = ${who} and status = 'draft'`;
     await putEmail(tx, `application_sent:${who}:${sent!.before}`, who, 'application_sent', { path: '/coach/dashboard' });
     return 'done' as const;

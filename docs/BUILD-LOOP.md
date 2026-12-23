@@ -91,7 +91,7 @@ Stage 7, after the session
 Stage 8, become a coach
 - [x] Application, draft, submit, reject, resubmit, wait, not eligible
 - [x] Payout setup, image check, profile setup, going live
-- [ ] Coach dashboard before going live; independent review
+- [x] Coach dashboard before going live; independent review
 
 Stage 9, run a profile
 - [ ] Coach dashboard when live; coach profile settings; rank update; add a game; preview
@@ -118,7 +118,7 @@ Stage 10, debut
 - The profile's header shows at once and the rest loads under it, so an unknown coach is a true "not found" page.
 - A review with no words shows its stars only. The profile's preview mode comes with coach settings in Stage 9.
 - "Edit profile" links to `/coach/profile`, which Stage 9 builds.
-- Showcase test images are in `web/public/test`. Uploaded images will need `NEXT_PUBLIC_IMAGES_URL` set (Stage 8).
+- Showcase test images are in `web/public/test`. Uploaded images need `NEXT_PUBLIC_IMAGES_URL` on the live site.
 
 Accounts (Stage 3). What later stages need:
 
@@ -215,9 +215,6 @@ After the session (Stage 7). What later stages need:
 
 - **Where things are:** `lib/after.ts` (confirm, auto-release, reviews), `lib/reports.ts` (what can be reported, responses, the automatic refund), `lib/transfers.ts` (sends refunds and payouts; was `refunds.ts`), `lib/uploads.ts` and `services/files.ts` (evidence). `docs/TEAM.md` is the team's own guide.
 - **Money is settled in one place,** the database function `settle_booking`. Never set `completed`, `refunded` or `split` yourself. Reports end through `settle_dispute`, which calls it.
-- **Stage 8, payouts:** a payout needs `coaches.payout_account`, `payout_provider` and `payout_status = 'verified'`. Without them it is tried for about ten days, then needs a person. The payout-ready message from the provider must set all three.
-- **Stage 8, uploads:** `startUpload`, `finishUpload` and `attach` are written for evidence. Rank proof can use the same path with its own `kind`; `dropUnused` only touches evidence. The browser sends files straight to storage, because Vercel refuses bodies over 4.5 MB.
-- **Stage 8, team functions:** put approve and reject in the `team` schema, next to the others. It is closed to everyone but the team's own login, and `db.test.ts` checks that.
 - **Stage 9, New coach:** completed sessions aren't counted yet, and the label isn't dropped. A refund for the gamer or a coach no-show already sets `new_coach_progress` back to 0, writes the `new_coach_reset` email and adds a row to `coach_incidents` (`no_show` or `dispute_upheld`).
 - **Stage 9, coach dashboard:** a report the gamer made should be in the coach's to-do. `getReports` and `canRespond` say when. The gamer's dashboard already does this for a coach's report.
 - **Stage 10, alerts:** the team hears nothing of a new report, or of money that is stuck. Alert on `team.reports` rows without `wait_until` and on `team.stuck_money`.
@@ -237,7 +234,39 @@ Choices made:
 - When a provider has refused a refund or payout for good, `team.try_again` sends it under a new id (`transfers.sent_as`). Otherwise the id stays the same, which is what stops it going out twice.
 - docs.stripe.com, docs.xendit.co and Supabase's documentation couldn't be opened from here. The payouts and storage were written from the providers' own packages and search excerpts.
 
+Becoming a coach (Stage 8). What Stage 9 and 10 need:
+
+- **Where things are:** `lib/application.ts` (words and rules, shared with the browser) and `lib/apply.ts`; `lib/payouts.ts` and `services/payout-accounts.ts`; `lib/profile-rules.ts` (shared) and `lib/profile.ts`; `lib/uploads.ts` for every file, with `services/moderation.ts` for the image check. Pages are in `app/coach/`.
+- **Going live is decided in one place,** the database function `go_live`. Call `goLive(id)` after any step that may have been the last; the timed job tries too. A coach's status can only move as USER-FLOW.md says, and the trigger `coach_move` refuses the rest.
+- **Stage 9, coach dashboard:** the `live` state in `app/coach/dashboard/page.tsx` is a placeholder. The states before it are finished.
+- **Stage 9, profile settings:** `lib/profile.ts` saves only while the status is `approved` (`change`); let `live` through for the settings page, and keep the rule that at least one hour and one price stay. The forms in `app/coach/setup` can be reused. `removePicture`, photos and banners already work for live coaches. Replacing a showcase image in place and changing the order aren't built.
+- **Stage 9, account settings:** photos work for everyone already: `Picture kind="avatar"`. The country and currency can't change once payouts are begun or a price is set; the trigger `home` refuses it, so show it as locked.
+- **Stage 9, rank update and new game:** `coach_games.pending_rank` and the listing statuses exist. Proof uploads (`rank_proof`) are tied to a game and only open while the application is a draft or sent back, so `proving` in `lib/uploads.ts` needs another case.
+- **Stage 9, payouts:** a live coach's payout account can stop being verified. The status follows the provider's message, payouts then wait, and the payout page says what to do. The live dashboard should say so too.
+- **Stage 10, alerts:** the team hears nothing of a new application. Alert on `team.applications`.
+- **Click-throughs:** steps in a flow's `last` run after all others. Put anything there that adds a live coach.
+
+Choices made:
+
+- Up to 5 screenshots for each game, at least one. The team approves or returns the whole application, with every game in it.
+- After a rejection the flagged part has to change before it can be sent again. Every rejection from the third on means a 14-day wait; they can edit meanwhile.
+- The display name can't pose as the Harbourly team. A price can be at most 100 times the lowest one (S$1,000), to catch slips.
+- Hours are whole hours, set per day as ranges, in the coach's own time zone.
+- A photo is cropped to a square from its middle. See-through parts are filled in before the check, so what is checked is what is shown.
+- If the image check doesn't answer, or its answer lacks a number we go by, the picture isn't used and the person is asked to try again. Captions are checked the same way; the bio and name aren't, as DECISIONS.md lists only images and captions.
+- Xendit emails coaches its link and can't be asked twice for the same account. If its answer is lost, the coach is sent to support, and `team.set_payout_account` sorts it out.
+- The reminder to finish goes out once, 3 days after approval, and only if there is something the coach can do.
+- docs.stripe.com, docs.xendit.co and sightengine.com couldn't be opened from here. Those parts were written from Stripe's own package, search excerpts and general knowledge of the services.
+
 ## Waiting on the owner
+
+- **Coaches getting ready, before the first real coach.** Payout setup, the image check and public images are tested only against pretend services. They are **untested against Stripe, Xendit, Sightengine and Supabase Storage** until these are done:
+  1. Say yes to **Sightengine** as the image check, or name another. Then `SIGHTENGINE_API_USER` and `SIGHTENGINE_API_SECRET` in Vercel, and one try with an ordinary photo, a refused one and a caption. Its answers' exact names weren't confirmed; if one differs, every picture is turned away with "We couldn't check", never let through.
+  2. Supabase: in Storage, a **public** bucket called `images` with a 10 MB limit and no access rules. Then `NEXT_PUBLIC_IMAGES_URL` in Vercel, as in `web/.env.example`.
+  3. Stripe Connect: Express accounts turned on, and a second webhook to `https://app.harbourly.gg/api/payouts/stripe` for events on **connected accounts**: `account.updated` and `capability.updated`. Its secret goes in Vercel as `STRIPE_CONNECT_WEBHOOK_SECRET`. Ask in the same question as below whether coaches in Singapore and Malaysia can have accounts that only receive transfers. Then set up one test coach in each country.
+  4. Xendit: ask which way to make coaches' accounts. The code uses its version 2, which Xendit is replacing, and its pages say the change matters from 1 February 2027. The new version asks for more, so `xenditPayoutAccounts` will need changing before Philippine coaches join. Check too that a coach can be a private person rather than a business.
+  5. Decide who looks at new applications, and how often. `docs/TEAM.md` says how. Nobody is alerted until Stage 10.
+
 
 - **Payouts and reports, before the first real session.** Paying coaches and storing evidence are tested only against pretend services. They are **untested against Stripe, Xendit and Supabase Storage** until these are done:
   1. Supabase: in Storage, a **private** bucket called `evidence`, with a 10 MB limit per file and no access rules.

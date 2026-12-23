@@ -19,20 +19,21 @@ export async function start(_: FormState): Promise<FormState> {
 }
 
 /** Everything below changes someone's own application, and only while it can be changed. */
-async function edit<T>(work: (who: string) => Promise<T>): Promise<{ done?: T; error?: string }> {
+async function edit<T>(work: (who: string) => Promise<T | null>): Promise<{ done?: T; error?: string }> {
   return safely(async () => {
     const viewer = await requireViewer(FORM);
     if (!await allowed(['draft', viewer.id])) return { error: BUSY };
-    return { done: await work(viewer.id) };
+    const done = await work(viewer.id);
+    return done === null ? { error: 'Your application can’t be changed any more. Reload this page to see how it stands.' } : { done };
   });
 }
 type Games = Answers['games'];
 const games = async (who: string): Promise<Games> => (await getApplication(who))?.games ?? [];
-export async function pickGame(game: string) { return edit<Games>(async (who) => { await addGame(who, String(game)); return games(who); }); }
-export async function dropGame(id: string) { return edit<Games>(async (who) => { if (UUID.test(id)) await removeGame(who, id); return games(who); }); }
-export async function dropProof(id: string) { return edit<boolean>(async (who) => { if (UUID.test(id)) await removeProof(who, id); return true; }); }
+export async function pickGame(game: string) { return edit<Games>(async (who) => await addGame(who, String(game)) && games(who)); }
+export async function dropGame(id: string) { return edit<Games>(async (who) => UUID.test(id) && await removeGame(who, id) ? games(who) : null); }
+export async function dropProof(id: string) { return edit<boolean>(async (who) => (UUID.test(id) && await removeProof(who, id) ? true : null)); }
 /** Saves by itself while they type. */
-export async function keepDraft(typed: Typed) { return edit<boolean>((who) => saveDraft(who, tidy(typed))); }
+export async function keepDraft(typed: Typed) { return edit<boolean>(async (who) => await saveDraft(who, tidy(typed)) || null); }
 /** What arrives is only as good as whoever sent it. */
 const tidy = (t: Typed): Typed => ({ ranks: Object.fromEntries(Object.entries(t?.ranks ?? {}).filter(([id]) => UUID.test(id)).slice(0, 20).map(([id, rank]) => [id, String(rank)])), link: String(t?.link ?? ''), story: String(t?.story ?? '') });
 

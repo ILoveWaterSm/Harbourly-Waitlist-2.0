@@ -14,7 +14,8 @@ export async function goSetUp(_: FormState): Promise<FormState> {
   if (!await allowed(['payout', viewer.id])) return { error: MANY };
   const to = await openPayout(viewer.id).catch((e: unknown) => { console.error(e); return 'broken' as const; });
   if (to === 'broken') return { error: `We couldn’t open the payout setup. Try again in a few minutes. If it keeps happening, write to ${SUPPORT_EMAIL}.` };
-  redirect(to === null ? PAGE : 'url' in to ? to.url : `${PAGE}?emailed=1`);
+  if (to && 'lost' in to) return { error: `We couldn’t tell whether your account was made. Write to ${SUPPORT_EMAIL} and we’ll sort it out with you.` };
+  redirect(to && 'url' in to ? to.url : PAGE);
 }
 export async function goToMoney(_: FormState): Promise<FormState> {
   return safely<FormState>(async () => {

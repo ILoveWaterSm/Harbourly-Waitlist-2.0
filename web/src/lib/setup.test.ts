@@ -36,12 +36,17 @@ async function pays(who: string, state: Standing = 'verified') { await openPayou
 
 describe('payouts', () => {
   it('makes one account however often it’s pressed, at the provider for that country', async () => {
-    const { id } = await approved('PH'), all = await Promise.all([1, 2, 3].map(() => openPayout(id))); expect(all.filter(Boolean).length).toBeGreaterThan(0); expect(await openPayout(id)).toEqual({ url: `/test-payout/test_acct_${id}` });
+    const { id } = await approved('PH'), all = await Promise.all([1, 2, 3].map(() => openPayout(id))); expect(all.filter(Boolean).length).toBeGreaterThan(0); expect(await openPayout(id)).toEqual({ emailed: true });
     expect(await getPayout(id)).toMatchObject({ provider: 'xendit', status: 'in_progress', submitted: false, account: `test_acct_${id}` }); expect(await sql()`select 1 from standin.payout_accounts where coach = ${id}`).toHaveLength(1);
   });
   it('isn’t open before the team has said yes', async () => { const { id } = await newcomer(); expect(await openPayout(id)).toBeNull(); await sql()`insert into coaches (id) values (${id})`; expect(await openPayout(id)).toBeNull(); expect((await coach(id)).payout_account).toBeNull(); });
   it('can be tried again when the provider didn’t answer', async () => {
     const { id } = await approved(); await sql()`update coaches set payout_started_at = now() where id = ${id}`; expect(await openPayout(id)).toBeNull(); await sql()`update coaches set payout_started_at = now() - interval '3 minutes' where id = ${id}`; expect(await openPayout(id)).toMatchObject({ url: expect.any(String) });
+  });
+  it('asks Xendit once: a lost answer goes to a person, a plain no can be tried again', async () => {
+    const { id, username } = await approved('PH'), set = async (...a: string[]) => sql()`select team.set_payout_account(${username}${a.length ? sql()`, ${a[0]!}` : sql()``})`; const break_ = (e: Error) => { vi.stubEnv('XENDIT_SECRET_KEY', 'xnd'); return vi.spyOn(globalThis, 'fetch').mockImplementation(async () => { if (e instanceof TypeError) throw e; return Response.json({ error_code: 'NO' }, { status: 400 }); }); };
+    const f = break_(new TypeError('timeout')); try { expect(await openPayout(id)).toEqual({ lost: true }); expect(await openPayout(id)).toBeNull(); await sql()`update coaches set payout_started_at = now() - interval '3 days' where id = ${id}`; expect(await openPayout(id)).toEqual({ lost: true }); expect(f).toHaveBeenCalledTimes(1); await set(); f.mockRestore(); break_(new Error('no')); await expect(openPayout(id)).rejects.toThrow(/400/); expect((await coach(id)).payout_started_at).toBeNull(); } finally { vi.restoreAllMocks(); vi.unstubAllEnvs(); }
+    await set('acct_by_hand'); expect(await getPayout(id)).toMatchObject({ account: 'acct_by_hand', provider: 'xendit', status: 'in_progress' }); await expect(set('other')).rejects.toThrow(/already has/);
   });
   it('follows the provider: still to do, being checked, refused, through', async () => {
     const { id } = await approved(), account = await pays(id, 'unfinished'); expect(await getPayout(id)).toMatchObject({ status: 'in_progress', submitted: false }); expect(await openPayoutDashboard(id)).toBeNull();
@@ -61,6 +66,10 @@ describe('payouts', () => {
     const { id } = await approved(), move = () => sql()`update accounts set country = 'MY', currency = 'MYR' where id = ${id}`; await openPayout(id); await expect(move()).rejects.toThrow(/fixed/); await sql()`update accounts set time_zone = 'Asia/Manila' where id = ${id}`;
     const b = await approved(); await savePrices(b.id, { [b.game]: { price: '45', credentials: [] } }); await expect(sql()`update accounts set currency = 'MYR' where id = ${b.id}`).rejects.toThrow(/fixed/); const c = await approved(); await sql()`update accounts set country = 'MY', currency = 'MYR' where id = ${c.id}`;
   });
+});
+
+describe('payouts, months later', () => {
+  it('still looks once a day', async () => { const { id } = await approved(), account = await pays(id, 'checking'), seen = (ago: string) => sql()`update coaches set payout_started_at = now() - interval '70 days', payout_checked_at = now() - ${ago}::interval where id = ${id}`; await says(account, 'verified'); await seen('5 hours'); await lookAgain(); expect((await coach(id)).payout_status).toBe('in_progress'); await seen('25 hours'); await lookAgain(); expect((await coach(id)).payout_status).toBe('verified'); });
 });
 
 describe('the profile', () => {
@@ -126,11 +135,11 @@ describe('the real services, against a pretend provider', () => {
   it('Stripe', () => pretend(({ path }) => {
     const base = { id: 'acct_1', details_submitted: true, payouts_enabled: true, capabilities: { transfers: 'active' }, requirements: { currently_due: [], past_due: [], errors: [], disabled_reason: null } };
     if (path === 'POST /v1/accounts') return [200, base]; if (path === 'POST /v1/account_links') return [200, { url: 'https://connect.stripe.com/setup/1' }]; if (path.endsWith('/login_links')) return [200, { url: 'https://connect.stripe.com/express/1' }];
-    const change = { acct_new: { details_submitted: false, payouts_enabled: false }, acct_due: { payouts_enabled: false, requirements: { ...base.requirements, currently_due: ['individual.id_number'] } }, acct_wait: { payouts_enabled: false }, acct_photo: { payouts_enabled: false, requirements: { ...base.requirements, errors: [{ code: 'verification_document_failed_copy' }] } }, acct_no: { requirements: { ...base.requirements, disabled_reason: 'rejected.fraud' } } }[path.split('/').at(-1)!];
+    const change = { acct_new: { details_submitted: false, payouts_enabled: false }, acct_due: { payouts_enabled: false, requirements: { ...base.requirements, currently_due: ['individual.id_number'] } }, acct_wait: { payouts_enabled: false }, acct_photo: { payouts_enabled: false, requirements: { ...base.requirements, errors: [{ code: 'verification_document_failed_copy' }] } }, acct_old: { requirements: { ...base.requirements, errors: [{ code: 'verification_document_expired' }] } }, acct_no: { requirements: { ...base.requirements, disabled_reason: 'rejected.fraud' } } }[path.split('/').at(-1)!];
     return [200, { ...base, ...change }];
   }, async (port, asked) => {
     const p = stripePayoutAccounts('sk_test_x', 'whsec_x', { host: '127.0.0.1', port, protocol: 'http' }); expect(await p.create({ coach: 'c1', email: 'a@example.com', country: 'SG', name: 'A B' })).toBe('acct_1'); expect(asked[0]!.headers['idempotency-key']).toBe('payout-account-c1'); expect(Object.fromEntries(new URLSearchParams(asked[0]!.body))).toMatchObject({ type: 'express', country: 'SG', 'capabilities[transfers][requested]': 'true', 'metadata[coach]': 'c1' });
-    expect(await p.link('acct_1', 'https://app.example/coach/payout')).toBe('https://connect.stripe.com/setup/1'); expect(await p.dashboard('acct_1')).toBe('https://connect.stripe.com/express/1'); expect(await Promise.all(['acct_1', 'acct_new', 'acct_due', 'acct_wait', 'acct_photo', 'acct_no'].map(p.look))).toEqual(['verified', 'unfinished', 'unfinished', 'checking', 'failed', 'failed']);
+    expect(await p.link('acct_1', 'https://app.example/coach/payout')).toBe('https://connect.stripe.com/setup/1'); expect(await p.dashboard('acct_1')).toBe('https://connect.stripe.com/express/1'); expect(await Promise.all(['acct_1', 'acct_new', 'acct_due', 'acct_wait', 'acct_photo', 'acct_old', 'acct_no'].map(p.look))).toEqual(['verified', 'unfinished', 'unfinished', 'checking', 'failed', 'verified', 'failed']);
     const send = (type: string, secret = 'whsec_x') => { const body = JSON.stringify({ id: 'evt_1', object: 'event', type, account: 'acct_1', data: { object: {} } }); return p.read(body, new Headers({ 'stripe-signature': Stripe.webhooks.generateTestHeaderString({ payload: body, secret }) })); }; expect(await send('account.updated')).toBe('acct_1'); expect(await send('payout.paid')).toBeNull(); await expect(send('account.updated', 'whsec_no')).rejects.toThrow(BadMessage);
   }));
   it('Xendit', () => pretend(({ path }) => (path === 'POST /v2/accounts' ? [200, { id: 'x1', status: 'INVITED' }] : path.endsWith('/none') ? [404, { error_code: 'DATA_NOT_FOUND' }] : [200, { id: 'x', status: path.split('/').at(-1) }]), async (port, asked) => {
