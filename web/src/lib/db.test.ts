@@ -73,7 +73,7 @@ describe('who can read what', () => {
   });
   it('visitors and members hold only the reads on this list', async () => {
     const everyone = ['countries', 'currencies', 'games', 'public_availability', 'public_coach_games', 'public_coaches', 'public_reviews', 'public_showcase', 'public_taken_hours'];
-    const members = ['accounts', 'availability', 'booking_people', 'coach_games', 'coaches', 'dispute_files', 'disputes', 'messages', 'reschedules', 'reviews', 'showcase', 'uploads'];
+    const members = ['accounts', 'attendance', 'availability', 'booking_people', 'coach_games', 'coaches', 'dispute_files', 'disputes', 'messages', 'reschedules', 'reviews', 'showcase', 'uploads'];
     const held = await sql`
       select r.role, c.relname as name, p.privilege_type as can
       from pg_class c cross join lateral aclexplode(coalesce(c.relacl, acldefault(case c.relkind when 'S' then 's' else 'r' end::"char", c.relowner))) p

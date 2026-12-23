@@ -56,3 +56,8 @@
   .when, .how { grid-column: 2; }
   .row.tight { padding-inline: var(--space-5); }
 }
+
+.ended { max-width: 620px; margin-top: var(--space-6); }
+.ended .text { margin-top: var(--space-4); }
+.saved summary { font: var(--text-h3); cursor: pointer; }
+.saved ul { display: grid; gap: var(--space-4); margin-top: var(--space-5); }

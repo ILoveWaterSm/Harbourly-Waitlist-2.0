@@ -1,0 +1,6 @@
+.clock { display: grid; justify-items: end; gap: 3px; white-space: nowrap; }
+.time { font: 500 16px/1 var(--font-mono); }
+.time small { font-size: inherit; color: var(--faint); }
+.end { font-size: 13px; line-height: 1.2; color: var(--muted); }
+.big { font: 600 15px/1.2 var(--font-body); }
+@media (max-width: 560px) { .time small { display: none; } }

@@ -22,6 +22,9 @@ const RULES = {
   hold: [20, HOUR],                 // times held by one person, so nobody can block a calendar
   pay: [40, HOUR],
   manage: [30, HOUR],               // cancelling and asking for new times
+  join: [120, HOUR],                // tickets into a call, which a bad connection uses up quickly
+  chat: [40, MINUTE],
+  ending: [60, HOUR],
 } as const satisfies Record<string, readonly [number, number]>;
 type Rule = keyof typeof RULES;
 type Try = [Rule, string];

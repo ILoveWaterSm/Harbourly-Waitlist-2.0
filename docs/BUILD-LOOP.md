@@ -78,9 +78,9 @@ Stage 5, manage the booking
 - [x] Rescheduling
 
 Stage 6, live session
-- [ ] Join, wait, voice, attendance, leave and rejoin
-- [ ] Chat, camera, screen share, blocked microphone
-- [ ] Time banners, ending by agreement, no-show, ended screen
+- [x] Join, wait, voice, attendance, leave and rejoin
+- [x] Chat, camera, screen share, blocked microphone
+- [x] Time banners, ending by agreement, no-show, ended screen
 
 Stage 7, after the session
 - [ ] Confirm, auto-release, payout; reviews
@@ -187,8 +187,37 @@ Choices made:
 - The dashboard's Coming up says when Join opens and links to the session, without a second, disabled Join button.
 - The review window counts from when the session is completed.
 
+Live session (Stage 6). What later stages need:
+
+- **Where things are:** `lib/live.ts` (rules, attendance, chat, ending), `/api/sessions/[id]` (what the room asks and does), `app/sessions/[id]/live` (the page), `lib/services/calls.ts` and `call.browser.ts` (LiveKit, server and browser halves, each with a stand-in).
+- **Stage 7, links waiting for pages:** the ended screen's Confirm goes to `/sessions/[id]?step=confirm`, which so far only opens the session page. Report goes to `/sessions/[id]/report` and `/coach/sessions/[id]/report`, and the gamer's no-show button to `/sessions/[id]/report?reason=no-show`. The report pages don't exist yet.
+- **Stage 7, no-shows:** the server must check again that 15 minutes have passed and the other person never came. `hasCome` in `lib/live.ts` decides that from `attendance`: being in the call only before the start doesn't count. A row with no `left_at` counts as there. Team decisions should read `attendance`, where `how` says left, dropped, switched device or closed.
+- **Stage 7, closing the room:** moving a booking to `disputed` is enough. Both browsers go to the session page within seconds, and `closeCalls` shuts the call within a minute; call `soon(closeCalls)` to do it at once.
+- `endSessions` moved to `lib/live.ts`. A session that ended early has its own `ended_at` and `release_at`, so count from those, not from the start.
+- **Click-throughs:** `minute(page, id, 50)` sets a browser's clock for the live session to 50 minutes after the start (a `test-clock` cookie, dead on the live site). Book with `near(1)` so the real timed job doesn't end it. Only the live session follows that clock.
+- Signed-in people can now read `attendance` for their own bookings.
+
+Choices made:
+
+- Someone waiting in the call before the start doesn't make the booking "In session"; that happens at the start. Otherwise a coach arriving early would take away the gamer's right to cancel.
+- Ending early can't be asked for before the start or while alone; the button explains why. If both ask at once, it ends.
+- Attendance comes only from the call provider's signed messages. Chat and end requests go through our own server, so they work even when the call can't connect.
+- The page asks our server every 8 seconds while the call is up (3 when not), and at once when the other browser signals a change.
+- Each reminder shows for one minute; an end request takes its place.
+- Someone who leaves on purpose shows as "left", someone who drops as "lost connection". A browser that crashes takes about 20 seconds to be noticed.
+- Joining on a second device moves the call there. After a drop, the microphone and camera come back as they were; a shared screen has to be started again.
+- A shared screen carries no sound. Closing the browser's own window to choose a screen isn't treated as an error.
+- If both people start sharing in the same moment, the coach's screen stays.
+- The coach's waiting line says "half your price, less Harbourly's commission", as elsewhere.
+- docs.livekit.io couldn't be opened from here, so the LiveKit version was written from its own packages and search excerpts. It was then run against LiveKit's own server (1.14.1, built from source) on this machine, with two desktop browsers: voice, camera, 1080p screen share, chat, leaving, a crash, a frozen server, taking over on a second device, ending, and its signed messages all worked. That run isn't part of `npm run check`, which uses the stand-in.
+
 ## Waiting on the owner
 
+- **Calls, before anyone can hold a session.** The real version works against LiveKit's own server on one machine. It is **untested on LiveKit Cloud, on real phones, and between two networks** until these are done:
+  1. A LiveKit Cloud account and project. Check the plan covers two people for an hour per session, with screen sharing, and which regions serve Southeast Asia.
+  2. In the project's settings, a webhook to `https://app.harbourly.gg/api/calls/livekit`, signed with the same API key as below. Without it nobody's attendance is recorded, sessions never show as "In session", and every coach looks like a no-show.
+  3. `LIVEKIT_URL` (starts with `wss://`), `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` in Vercel. Use a separate project for tests.
+  4. Try one whole session with two people on different networks: one on a computer, one on an iPhone, then again with an Android phone. On each: voice, camera, watching a shared screen, the keyboard over the chat, locking the phone, switching from wifi to mobile data, and leaving and rejoining. Stage 6 is only "done" by its own definition once this works.
 - **Emails, refunds and the timed job, before the app can go live.** Without the first two, nobody gets a verification link and nothing happens by itself. The real email and refund versions are written from the providers' own packages, as their documentation couldn't be opened from here, and tested only against a pretend provider. They are **untested against Resend, Stripe and Xendit** until these are done:
   1. Resend: a sending API key for `harbourly.gg` as `RESEND_API_KEY` in Vercel. Emails come from `hello@harbourly.gg`, with replies to `support@harbourly.gg`, so check that address is read. Check the plan's daily limit suits the number of emails.
   2. A long random `JOBS_SECRET` in Vercel, then run `web/supabase/live/timed-job.sql` once in the live project with the same secret.
@@ -207,7 +236,6 @@ Choices made:
 
 - Preview link: a Vercel project with root folder `web`.
 - Database: the app's project is the new, empty `harbourly-web` (ref `mdfnnownwdprvtoqtelx`, Singapore), being connected outside this loop. The older `harbourly` project holds earlier data. Don't touch any Supabase project from a build session.
-- A LiveKit account at its stage.
 
 ## Stuck
 

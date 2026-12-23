@@ -38,7 +38,7 @@ export function listSessions(who: string, role: Role, show: number) {
 export type Request = { id: string; by: Role; offered: Date[]; status: 'open' | 'accepted' | 'declined' | 'expired' | 'withdrawn'; replyBy: Date; answeredAt: Date | null; kept: boolean };
 export type Session = {
   id: string; status: BookingStatus; startsAt: Date; movedFrom: Date | null; holdEnds: Date; createdAt: Date; game: string; gameId: string; rank: string | null;
-  currency: string; price: number; rate: number; provider: Provider; cancelledAt: Date | null; cancelledBy: Role | null; releaseAt: Date | null; completedAt: Date | null;
+  currency: string; price: number; rate: number; provider: Provider; cancelledAt: Date | null; cancelledBy: Role | null; endedAt: Date | null; releaseAt: Date | null; completedAt: Date | null;
   coachId: string; username: string; name: string; avatar: string | null; country: string; countryName: string; zone: string;
   /** What the coach was paid, once settled. */
   payout: number | null;
@@ -56,7 +56,7 @@ export async function getSession(who: string, role: Role, id: string): Promise<S
       select b.id, b.status, b.starts_at as "startsAt", b.moved_from as "movedFrom", b.hold_expires_at as "holdEnds", b.created_at as "createdAt", g.name as game, b.game_id as "gameId",
              (select l.rank from public_coach_games l where l.coach_id = b.coach_id and l.game_id = b.game_id) as rank,
              b.currency, b.price, b.commission_rate::float8 as rate, p.coach_provider as provider, b.cancelled_at as "cancelledAt", b.cancelled_by as "cancelledBy",
-             b.release_at as "releaseAt", b.completed_at as "completedAt", b.coach_id as "coachId", b.coach_payout as payout,
+             b.ended_at as "endedAt", b.release_at as "releaseAt", b.completed_at as "completedAt", b.coach_id as "coachId", b.coach_payout as payout,
              ${coach ? tx`p.gamer_username` : tx`p.coach_username`} as username, ${coach ? tx`p.gamer_username` : tx`p.coach_name`} as name, ${coach ? tx`p.gamer_avatar` : tx`p.coach_avatar`} as avatar,
              n.code as country, n.name as "countryName", ${coach ? tx`p.gamer_zone` : tx`p.coach_zone`} as zone,
              p.platform_fee as fee, p.total, p.gamer_refund as refund, p.refunded_at as "refundedAt", p.payment

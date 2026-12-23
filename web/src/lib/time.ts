@@ -15,6 +15,7 @@ export const LIMITS = {
   rescheduleReplyBeforeStart: 12 * HOUR,
   joinOpens: 10 * MINUTE,
   noShowAfter: 15 * MINUTE,
+  endReminders: [10 * MINUTE, 5 * MINUTE, MINUTE],
   autoRelease: 72 * HOUR,
   respond: 48 * HOUR,
   noShowRespond: DAY,
@@ -39,6 +40,11 @@ export const endOf = (start: Date) => at(start, HOUR);
 export const holdUntil = (now: Date) => at(now, LIMITS.hold);
 export const releaseAt = (ended: Date) => at(ended, LIMITS.autoRelease);
 export const joinOpensAt = (start: Date) => at(start, -LIMITS.joinOpens);
+/** The reminder to show inside the call, each for a minute: 10, 5, 1, or null. */
+export const endReminder = (now: Date, start: Date) => {
+  const left = endOf(start).getTime() - now.getTime(), due = LIMITS.endReminders.find((r) => left <= r && left > r - MINUTE);
+  return due ? due / MINUTE : null;
+};
 export const noShowFrom = (start: Date) => at(start, LIMITS.noShowAfter);
 
 export const canBook = (now: Date, start: Date) =>

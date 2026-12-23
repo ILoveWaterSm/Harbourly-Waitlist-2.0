@@ -24,7 +24,8 @@ async function serve(port, env = {}) {
 const stop = () => servers.forEach((s) => { try { process.kill(-s.pid); } catch {} });
 process.on('exit', stop);
 await serve(port);
-const browser = await pw.chromium.launch(), sql = postgres(DATABASE_URL, { max: 4 });
+// A pretend camera, microphone and screen, allowed without asking. A step that needs them blocked says so itself.
+const browser = await pw.chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] }), sql = postgres(DATABASE_URL, { max: 4 });
 mkdirSync('shots', { recursive: true });
 
 const idOf = (username) => createHash('md5').update('harbourly:' + username).digest('hex').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
@@ -92,6 +93,11 @@ function toolkit(problems, contexts) {
     if (status !== 'pending_payment' && status !== 'expired') await sql`insert into payments (booking_id, provider, provider_ref, provider_charge, status, amount, currency, paid_at) values (${b.id}, 'test', ${'ref_' + b.id}, ${'ch_' + b.id}, 'paid', ${g.price + fee}, ${g.currency}, now())`;
     return b.id;
   });
+  /** Puts a browser's clock for the live session `minute` minutes after a booking's start. */
+  const minute = async (page, id, minute) => {
+    const [b] = await sql`select starts_at from bookings where id = ${id}`;
+    await page.context().addCookies([{ name: 'test-clock', value: String(b.starts_at.getTime() + minute * 60_000 - Date.now()), url: base }]);
+  };
   /** Runs the timed job, as the database does every minute. */
   const job = () => fetch(`${base}/api/jobs`, { method: 'POST' }).then(async (r) => ok(r.ok, 'timed job: ' + await r.text()));
   /** Logs a page's browser in for real, with a session cookie. */
@@ -101,7 +107,7 @@ function toolkit(problems, contexts) {
   };
   /** The same build as the live site would run it, with no keys set. */
   const live = () => (liveSite ??= serve(+port + 1, { VERCEL_ENV: 'production' }));
-  return { open, ok, shot, fits, sql, idOf, base, mail, newcomer, gamer, near, booking, startAt, job, logIn, live };
+  return { open, ok, shot, fits, sql, idOf, base, mail, newcomer, gamer, near, booking, startAt, minute, job, logIn, live };
 }
 
 const wanted = process.argv.slice(2).filter((a) => a !== '--');

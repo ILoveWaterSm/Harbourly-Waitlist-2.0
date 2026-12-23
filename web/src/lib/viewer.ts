@@ -69,6 +69,12 @@ export async function rehearse() {
   if (state === 'down') throw new Error('Pretend the database is down');
 }
 
+/** The time, for the live session. The click-throughs can move it with a cookie, so nobody waits an hour. Does nothing on the live site. */
+export async function clock() {
+  const skip = standInsAllowed() ? Number((await cookies()).get('test-clock')?.value) || 0 : 0;
+  return new Date(Date.now() + skip);
+}
+
 /**
  * The id logged in here, even if the account isn't set up yet. The click-throughs may name someone with a
  * test-login cookie instead of going through the login page; that does nothing on the live site.

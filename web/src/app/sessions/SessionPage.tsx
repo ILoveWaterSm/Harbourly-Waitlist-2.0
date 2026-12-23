@@ -12,6 +12,7 @@ import { Status } from '@/components/Status';
 import { TimeLeft } from '@/components/TimeLeft';
 import { getHours, getReference } from '@/lib/coaches';
 import { imageUrl } from '@/lib/images';
+import { getChat } from '@/lib/live';
 import { MOST_OFFERS, stillPossible } from '@/lib/manage';
 import { formatExact, payout, percent, PLATFORM_FEE, settle, type Currency } from '@/lib/money';
 import { PROVIDER_NAMES } from '@/lib/services/payments';
@@ -24,6 +25,7 @@ import { ChooseAnother } from '../checkout/[bookingId]/forms';
 import { bookHref } from '../coaches/[username]/book/href';
 import { answer, ask, cancel, keep, withdraw } from './actions';
 import { Act, AnswerForm, MoveForm } from './forms';
+import { Lines } from './[id]/live/Lines';
 import s from './sessions.module.css';
 
 const find = cache(async (role: Role, id: string) => {
@@ -50,7 +52,7 @@ export async function SessionPage({ role, id, step }: { role: Role; id: string; 
       </div>
       <p className={s.lead}>{b.game}, {formatSession(b.startsAt, viewer.zone)}</p>
       <div className={s.split}>
-        <div className={s.left}><Suspense key={String(step)} fallback={<Card lit><Skeleton w="50%" h={20} /><p className={s.gap}><Skeleton /></p><Skeleton w="70%" /></Card>}><Main {...seen} step={step} /></Suspense></div>
+        <div className={s.left}><Suspense key={String(step)} fallback={<Card lit><Skeleton w="50%" h={20} /><p className={s.gap}><Skeleton /></p><Skeleton w="70%" /></Card>}><Main {...seen} step={step} /></Suspense>{!AHEAD.includes(b.status) && <Suspense fallback={null}><SavedChat {...seen} /></Suspense>}</div>
         <aside className={s.side}><Facts {...seen} /><Money {...seen} /></aside>
       </div>
     </Shell>
@@ -135,6 +137,13 @@ async function Main({ step, ...seen }: Seen & { step: unknown }) {
       </Card>}
     </>
   );
+}
+
+const AHEAD = ['pending_payment', 'expired', 'confirmed', 'in_session'];
+/** What was said in the session, to read again. */
+async function SavedChat({ b, viewer }: Seen) {
+  const said = await getChat(viewer.id, b.id);
+  return said.length > 0 && <Card as="section"><details className={s.saved}><summary>Session chat</summary><ul><Lines said={said} name={b.name} zone={viewer.zone} /></ul></details></Card>;
 }
 
 function Panel({ title, children }: { title: string; children: ReactNode }) {

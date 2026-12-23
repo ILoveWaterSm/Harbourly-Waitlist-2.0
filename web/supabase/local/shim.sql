@@ -32,3 +32,10 @@ create table standin.refunds (id uuid primary key, charge text not null, amount 
 
 -- What the stand-in for Resend "sent" (src/lib/services/email.standin.ts).
 create table standin.emails (key text primary key, recipient text not null, subject text not null, html text not null, plain text not null, sent_at timestamptz not null default now());
+
+-- What the stand-in for LiveKit remembers (src/lib/services/calls.standin.ts): one row per stay in a call.
+create table standin.calls (
+  visit uuid primary key, room text not null, who text not null, joined_at timestamptz not null, seen_at timestamptz not null default clock_timestamp(),
+  mic boolean not null default false, camera boolean not null default false, screen boolean not null default false, nudges int not null default 0,
+  how text   -- why they're no longer in it
+);

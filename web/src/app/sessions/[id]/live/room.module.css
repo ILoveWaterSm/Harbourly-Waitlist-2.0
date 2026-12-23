@@ -1,0 +1,111 @@
+/* Full window, no menus, so nothing invites a click away. Plain on purpose: no grid or grain behind the call. */
+.room {
+  display: grid; height: 100dvh; background: var(--bg);
+  grid-template: "bar bar" 68px "banner chat" auto "stage chat" minmax(0, 1fr) "controls chat" auto / minmax(0, 1fr) 360px;
+}
+.room > section { grid-area: chat; border-left: 1px solid var(--line); }
+.bar { grid-area: bar; display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: 0 var(--space-6); border-bottom: 1px solid var(--line); }
+.title { display: flex; align-items: center; gap: var(--space-5); min-width: 0; }
+.title > img { flex: none; }
+.title > div { min-width: 0; }
+.title h1 { overflow: hidden; font: 600 16px/1.3 var(--font-body); letter-spacing: 0; text-overflow: ellipsis; white-space: nowrap; }
+.title p { overflow: hidden; color: var(--muted); font-size: 14px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.right { display: flex; align-items: center; gap: var(--space-5); }
+
+/* Reminders and end requests sit in the middle of the bar, so nothing moves and nothing is covered. */
+.banner { grid-area: bar; place-self: center; z-index: 1; max-width: calc(100% - 700px); }
+.note { display: flex; align-items: center; gap: var(--space-2); min-height: 48px; padding: 4px 4px 4px var(--space-4); border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--surface); font-size: 15px; font-weight: 600; }
+.note > span { margin-right: var(--space-3); }
+.note > svg { color: var(--muted); }
+
+.stage { grid-area: stage; position: relative; display: grid; min-height: 0; padding: var(--space-6); }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: center; gap: var(--space-4); min-height: 0; }
+.tiles .tile { aspect-ratio: 4 / 3; max-height: calc(100dvh - 210px); }
+.tile { position: relative; display: grid; place-content: center; justify-items: center; gap: var(--space-2); width: 100%; min-width: 0; padding: var(--space-5); overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--bg-mid); text-align: center; }
+.tile h2 { font: 600 17px/1.35 var(--font-body); letter-spacing: 0; overflow-wrap: anywhere; }
+.tile > p:not(.name) { max-width: 38ch; color: var(--muted); font-size: 15px; line-height: 1.5; }
+.empty { border-style: dashed; border-color: var(--line-strong); background: none; }
+.alerting { border-color: color-mix(in srgb, var(--amber) 45%, transparent); }
+.face { border-radius: 50%; transition: box-shadow .2s; }
+.speaking .face { box-shadow: 0 0 0 3px var(--bg-mid), 0 0 0 6px var(--green); }
+.speaking:has(.video) { border-color: var(--green); box-shadow: 0 0 0 2px var(--green); }
+.name { position: absolute; bottom: var(--space-3); left: var(--space-3); display: flex; align-items: center; gap: 6px; max-width: calc(100% - 24px); padding: 5px 11px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--bg-deep) 82%, transparent); font-size: 14px; font-weight: 600; }
+.name > span:not([class]) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name small { color: var(--muted); font-size: inherit; font-weight: 400; }
+.video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.mirror { transform: scaleX(-1); }
+.whole { object-fit: contain; }
+
+.share { display: grid; grid-template-columns: minmax(0, 1fr) 196px; align-items: center; gap: var(--space-4); min-height: 0; }
+.screen { position: relative; width: 100%; height: 100%; min-height: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--bg-deep); }
+.whose { position: absolute; top: var(--space-3); left: var(--space-3); padding: 5px 11px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--bg-deep) 82%, transparent); font-size: 14px; font-weight: 600; }
+.own { display: grid; place-content: center; justify-items: center; gap: var(--space-2); height: 100%; padding: var(--space-5); text-align: center; }
+.own h2 { font: var(--text-h3); }
+.own p { max-width: 40ch; color: var(--muted); font-size: 15px; }
+.strip { display: grid; gap: var(--space-3); }
+.strip .tile { min-height: 124px; padding: var(--space-3); }
+.strip .tile h2 { font-size: 15px; }
+.strip .tile > p:not(.name) { font-size: 13.5px; }
+.mini { padding-bottom: 40px; }
+.mini .name { bottom: var(--space-2); left: var(--space-2); max-width: calc(100% - 16px); padding: 3px 9px; font-size: 13px; }
+
+.sound { position: absolute; inset: auto 0 var(--space-6); z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-2) var(--space-4); width: fit-content; max-width: calc(100% - 32px); margin: 0 auto; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-5); border: 1px solid var(--line-strong); border-radius: var(--radius-xl); background: var(--surface); font-size: 15px; }
+.over { position: absolute; inset: var(--space-3); z-index: 2; display: grid; place-content: center; justify-items: center; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--bg) 88%, transparent); text-align: center; }
+.over h2 { font: var(--text-h3); }
+.over p { max-width: 42ch; color: var(--ink-sub); font-size: 15px; line-height: 1.5; }
+.spinner { width: 30px; height: 30px; border: 3px solid var(--line-strong); border-top-color: var(--ink); border-radius: 50%; animation: turn .9s linear infinite; }
+@keyframes turn { to { transform: rotate(360deg); } }
+
+.controls { grid-area: controls; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-3); padding: var(--space-4) var(--space-6); border-top: 1px solid var(--line); }
+.control { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 48px; padding: 0 var(--space-5) 0 var(--space-4); border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--surface); font: 600 15px/1.1 var(--font-body); cursor: pointer; transition: background-color .2s, border-color .2s; }
+.control:hover:not(:disabled) { border-color: var(--muted); }
+.off { border-color: var(--ink); background: var(--ink); color: var(--bg); } /* switched off isn't an error: light, not red */
+.active { border-color: var(--green); color: var(--green); }
+.alert { border-color: color-mix(in srgb, var(--amber) 55%, transparent); color: var(--amber); }
+.control:disabled { border-color: var(--line); background: none; color: var(--faint); cursor: not-allowed; }
+.end { margin-left: var(--space-6); }
+.small { flex-basis: 100%; color: var(--muted); font-size: 14px; text-align: center; }
+.small[role] { color: var(--amber); }
+.confirm { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-6); width: 100%; max-width: 760px; }
+.confirm > div:first-child { flex: 1 1 280px; font-size: 15px; line-height: 1.5; }
+.confirm b { font-size: 16px; }
+.confirm p + p { color: var(--muted); }
+.pair { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2) var(--space-3); }
+.tile .pair { margin-top: var(--space-2); }
+
+/* No room in the bar: the banner gets a row of its own above the stage. */
+@media (max-width: 1240px) {
+  .banner { grid-area: banner; justify-self: stretch; max-width: none; }
+  .note { flex-wrap: wrap; margin: var(--space-3) var(--space-3) 0; border-radius: var(--radius-xl); }
+  .note > span { flex: 1; }
+}
+@media (max-width: 1000px) { .room { grid-template-columns: minmax(0, 1fr) 300px; } .title > img { display: none; } .bar { padding: 0 var(--space-4); } }
+@media (max-width: 1000px), (max-height: 700px) { .stage { padding: var(--space-3); } .controls { gap: var(--space-2); padding: var(--space-3); } .end { margin-left: 0; } }
+
+/* A phone held upright: the call on top, chat under it, controls at the bottom. */
+@media (max-width: 860px) and (orientation: portrait), (max-width: 560px) {
+  .room { grid-template: "bar" 60px "banner" auto "stage" auto "chat" minmax(0, 1fr) "controls" auto / minmax(0, 1fr); }
+  .room > section { border-top: 1px solid var(--line); border-left: 0; }
+  .title h1 { font-size: 15px; }
+  .title p { font-size: 13px; }
+  .right { gap: var(--space-3); }
+  .note { margin-bottom: 0; }
+  .tiles { gap: var(--space-2); }
+  .tiles .tile { aspect-ratio: 5 / 4; max-height: 34dvh; }
+  .tiles:has(.empty, .alerting) { grid-template-columns: minmax(0, 1fr); } /* words need the width, so your own picture steps aside */
+  .tiles:has(.empty, .alerting) .tile { aspect-ratio: auto; padding: var(--space-4); }
+  .tiles:has(.empty, .alerting) .tile:not(.empty):not(.alerting) { display: none; }
+  .tiles .face { margin-bottom: 26px; }
+  .tiles .face span { zoom: .65; }
+  .share { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+  .screen { height: auto; aspect-ratio: 16 / 9; }
+  .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+  .strip .mini { display: flex; align-items: center; justify-content: flex-start; min-height: 48px; padding: 6px 10px; }
+  .strip .mini:has(.video) { min-height: 90px; }
+  .mini .face { zoom: .65; }
+  .mini:not(:has(.video)) .name { position: static; min-width: 0; padding: 0; background: none; }
+  .controls { flex-wrap: wrap; padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom)); }
+  .control { flex: 1 1 0; flex-direction: column; gap: 5px; min-width: 84px; min-height: 58px; padding: 6px; border-radius: var(--radius-md); font-size: 13px; }
+  .confirm .pair { flex: 1 1 100%; }
+  .confirm .pair > * { flex: 1; }
+}
