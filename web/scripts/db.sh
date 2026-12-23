@@ -9,7 +9,8 @@ bin="$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | tail -1)"; [ -n "$bin" ] &&
 data="${HARBOURLY_PG:-${TMPDIR:-/tmp}/harbourly-pg}"
 as_pg() { if [ "$(id -u)" = 0 ]; then runuser -u postgres -- env PATH="$PATH" "$@"; else "$@"; fi; }
 
-up() {
+up() { start; psql -q -d postgres -f supabase/local/roles.sql; }
+start() {
   [ $own = 1 ] || return 0
   pg_isready -q && return 0
   if [ ! -f "$data/PG_VERSION" ]; then
@@ -19,7 +20,8 @@ up() {
   as_pg pg_ctl -D "$data" -w -l "$data/log" -o "-p $PGPORT -k '' -c listen_addresses=127.0.0.1 -c fsync=off" start >/dev/null
 }
 reset() {
-  up; local db="${1:-harbourly}"
+  start; [ "$(psql -tAq -d postgres -c "select count(*) from pg_roles where rolname = 'service_role'")" = 1 ] || up
+  local db="${1:-harbourly}"
   psql -q -d postgres -c "drop database if exists \"$db\" with (force)" -c "create database \"$db\""
   psql -q -v ON_ERROR_STOP=1 -d "$db" -1 -f supabase/local/shim.sql $(printf -- '-f %s ' supabase/migrations/*.sql) -f supabase/seed.sql >/dev/null
   echo "Database $db is ready"
