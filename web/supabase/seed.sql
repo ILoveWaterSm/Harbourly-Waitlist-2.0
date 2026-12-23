@@ -41,7 +41,9 @@ create temp table gamer_list (username text, first text, country text);
 insert into gamer_list values ('snapking','Sam','SG'),('mossy','Mia','SG'),('pixelpat','Pat','MY'),('laneghost','Leo','PH'),('tofubao','Tess','SG'),
   ('rankedrex','Rex','PH'),('quietstorm','Quin','MY'),('nightowl.ph','Nina','PH'),('bunnyhop','Ben','SG'),('sideways','Sid','ID'),('clutchcat','Cat','TH'),('fivestack','Finn','VN');
 
-insert into auth.users (id, email) select md5('harbourly:' || username)::uuid, username || '@example.com'
+-- Everyone's password is: harbour-test-1
+insert into auth.users (id, email, encrypted_password, email_confirmed_at)
+  select md5('harbourly:' || username)::uuid, username || '@example.com', crypt('harbour-test-1', gen_salt('bf', 6)), now()
   from (select username from cast_list union all select username from gamer_list) p;
 insert into accounts (id, username, first_name, last_name, date_of_birth, phone, phone_verified_at, country, time_zone, currency, terms_version, terms_accepted_at)
   select md5('harbourly:' || p.username)::uuid, p.username, p.first, 'Test', '2000-01-15', c.dial_code || '80000' || lpad((row_number() over (order by p.username))::text, 3, '0'),

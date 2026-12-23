@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { Icon } from './Icon';
+import { Reveal } from './Reveal';
 import s from './Field.module.css';
 
 type Wrap = { label: string; name: string; hint?: ReactNode; error?: string; optional?: boolean };
@@ -29,4 +30,9 @@ export function SelectField(props: Wrap & Omit<ComponentProps<'select'>, 'classN
 export function TextAreaField(props: Wrap & Omit<ComponentProps<'textarea'>, 'className' | 'name'>) {
   const { wrap, rest } = split(props);
   return <Field {...wrap}><textarea id={props.name} {...rest} className={`${s.control} ${s.area}`} aria-invalid={!!props.error || undefined} aria-describedby={described(props)} /></Field>;
+}
+/** A password, with a way to see what was typed. */
+export function PasswordField(props: Wrap & Omit<ComponentProps<'input'>, 'className' | 'name' | 'type'>) {
+  const { wrap, rest } = split(props);
+  return <Field {...wrap}><Reveal id={props.name} {...rest} className={`${s.control} ${s.secret}`} aria-invalid={!!props.error || undefined} aria-describedby={described(props)} /></Field>;
 }

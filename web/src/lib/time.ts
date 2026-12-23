@@ -19,7 +19,15 @@ export const LIMITS = {
   noShowRespond: DAY,
   review: 30 * DAY,
   paymentProblem: 30 * DAY,
+  session: 30 * DAY,        // without a visit
+  verifyLink: DAY,
+  resetLink: HOUR,
+  linkResend: MINUTE,
+  codeResend: 30_000,
+  phoneCheck: DAY,          // how long a proven number waits for the rest of the form
 } as const;
+
+export const MIN_AGE = 18;
 
 const at = (d: Date, ms: number) => new Date(d.getTime() + ms);
 

@@ -1,0 +1,12 @@
+.page { width: 100%; max-width: 480px; margin: var(--space-6) auto 0; }
+.card, .form { display: grid; gap: var(--space-5); min-width: 0; }
+.card { padding: var(--space-2); }
+.card h1 { font: var(--text-card-title); }
+.text { color: var(--muted); font-size: 15.5px; line-height: 1.6; overflow-wrap: anywhere; }
+.text b { color: var(--ink); font-weight: 600; }
+.aside { margin-top: calc(var(--space-2) * -1); }
+.foot { color: var(--muted); font-size: 15px; text-align: center; }
+.or { display: flex; align-items: center; gap: var(--space-4); color: var(--faint); font-size: 14px; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.resend { display: grid; gap: var(--space-1); min-height: 48px; color: var(--muted); font-size: 14.5px; }
+@media (max-width: 640px) { .page { margin-top: 0; } .card { padding: 0; } }

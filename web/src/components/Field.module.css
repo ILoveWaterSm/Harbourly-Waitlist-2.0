@@ -19,3 +19,7 @@
 }
 .select option { background: var(--surface); }
 .area { min-height: 128px; line-height: 1.55; resize: vertical; }
+.reveal { position: relative; }
+.secret { padding-right: 72px; }
+.eye { position: absolute; inset: 1px 1px 1px auto; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-md); background: none; color: var(--muted); font-weight: 600; font-size: 14px; cursor: pointer; }
+.eye:hover { color: var(--ink); }

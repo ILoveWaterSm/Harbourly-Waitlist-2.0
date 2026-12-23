@@ -60,7 +60,7 @@ Stage 2, find a coach
 - [x] **Stop: the owner reviews the look** (approved 23 Dec 2026)
 
 Stage 3, accounts
-- [ ] Sign up, verify email, log in, log out, Google, forgot and reset password
+- [x] Sign up, verify email, log in, log out, Google, forgot and reset password
 - [ ] Finish setting up: age, country, phone code, username, terms
 - [ ] After-login order (setup, terms, back to the booking, dashboard), updated terms, sign in to continue, session expired
 
